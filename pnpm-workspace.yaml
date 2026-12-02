@@ -45,6 +45,13 @@ overrides:
   # A patched release inside express's ~1.20.5, which the lockfile held below it
   # (GHSA-27r3-jxmh-p828, D-042)
   body-parser@<1.20.9: 1.20.9
+  # Patched releases for the advisories of 1 Dec, each the latest of its line (D-052): cross-spawn's
+  # command injection on Windows (GHSA-ghv9-86vm-4v8m), under ESLint, Vercel Blob and Vercel
+  # Functions, and ws's unbounded automatic pongs (GHSA-37g9-w4hg-h9qr), under Vercel Functions and
+  # Lighthouse CI
+  "cross-spawn@>=7.0.0 <7.1.0": 7.1.2
+  "ws@>=8.0.0 <8.23.0": 8.23.1
+  "ws@>=7.0.0 <7.5.14": 7.5.14
 
 # Next.js 16.4.6 sends a redirect's Location twice on a page's first, uncached response, which
 # WebKit joins into one broken address (Next.js issue #82117; its fix, #95913, is unreleased). The
