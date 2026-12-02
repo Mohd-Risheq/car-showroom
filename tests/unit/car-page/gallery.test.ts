@@ -1,20 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  followsOnPage,
-  inGroup,
-  nextSide,
-  photoGroupsOf,
-  photosBeside,
-  railOf,
-  stepFromKey,
-  stepTo,
-} from "@/features/car-page/domain/gallery";
+import { followsOnPage, inGroup, photoGroupsOf, photosBeside, railOf } from "@/features/car-page/domain/gallery";
 import type { PhotoGroup } from "@/lib/db/enums";
-import { press } from "../../support/viewer-input";
 
 // FR-10's gallery on the page: the photo groups as quick filters, the desktop rail's thumbnails
-// (DESIGN §7.2.3, §10.3), the arrow keys, which follow the page's reading direction (FR-10.3), and
-// the clicks that follow the link to the imperfections on the page (FR-09.13a)
+// (DESIGN §7.2.3, §10.3), the photos either side of the one in view, and the clicks that follow the
+// link to the imperfections on the page (FR-09.13a)
 
 const photos = (...groups: PhotoGroup[]) => groups.map((group, index) => ({ id: `p${index + 1}`, group }));
 
@@ -56,51 +46,6 @@ describe("railOf", () => {
     expect(railOf(8)).toStrictEqual({ thumbnails: 6, more: 2 });
     expect(railOf(24)).toStrictEqual({ thumbnails: 6, more: 18 });
     expect(railOf(40)).toStrictEqual({ thumbnails: 6, more: 34 });
-  });
-});
-
-describe("nextSide", () => {
-  it("has the next photo wait on the right in English and on the left in Arabic (DESIGN §4.6)", () => {
-    expect(nextSide("ltr")).toBe(1);
-    expect(nextSide("rtl")).toBe(-1);
-  });
-});
-
-describe("stepFromKey", () => {
-  it("goes on with ArrowRight and back with ArrowLeft in English", () => {
-    expect(stepFromKey(press("ArrowRight"), "ltr")).toBe(1);
-    expect(stepFromKey(press("ArrowLeft"), "ltr")).toBe(-1);
-  });
-
-  it("goes on with ArrowLeft and back with ArrowRight in Arabic (TC-10-2)", () => {
-    expect(stepFromKey(press("ArrowLeft"), "rtl")).toBe(1);
-    expect(stepFromKey(press("ArrowRight"), "rtl")).toBe(-1);
-  });
-
-  it("takes no step for another key", () => {
-    for (const key of ["ArrowUp", "ArrowDown", "Enter", " ", "Home", "a"]) {
-      expect(stepFromKey(press(key), "ltr"), key).toBe(0);
-      expect(stepFromKey(press(key), "rtl"), key).toBe(0);
-    }
-  });
-
-  it("leaves an arrow held with Alt, Ctrl or Cmd to the browser and the system, as Alt+ArrowLeft is Back", () => {
-    for (const held of ["altKey", "ctrlKey", "metaKey"] as const) {
-      for (const dir of ["ltr", "rtl"] as const) {
-        expect(stepFromKey(press("ArrowLeft", { [held]: true }), dir), `${held} ${dir}`).toBe(0);
-        expect(stepFromKey(press("ArrowRight", { [held]: true }), dir), `${held} ${dir}`).toBe(0);
-      }
-    }
-  });
-});
-
-describe("stepTo", () => {
-  it("moves by the step, and stops at the first photo and the last", () => {
-    expect(stepTo(0, 1, 18)).toBe(1);
-    expect(stepTo(5, -1, 18)).toBe(4);
-    expect(stepTo(0, -1, 18)).toBe(0);
-    expect(stepTo(17, 1, 18)).toBe(17);
-    expect(stepTo(3, 0, 18)).toBe(3);
   });
 });
 

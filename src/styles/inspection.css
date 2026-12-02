@@ -1,0 +1,531 @@
+/* DESIGN §3.7, §3.8 and §5.2: the inspection diagram (diagram-drawing.tsx, inspection-diagram.tsx).
+   The drawing is SVG in the page's ground: glass, lights, wheels and trim in a quiet tone, then the
+   13 panels outlined and patterned by their states, then a seam in the ground over every shut line.
+   The patterns are drawn in the drawing's own units, and the drawing scales with its column, so
+   three tiers of them hold their lines between about 1.2 and 1.6 px, 6.4 to 9.3 px apart, at any
+   width; the drawing's container query picks the tier, and the plates' size with it (D-051). The
+   icons stay upright on plates over the drawing, original paint's muted, the panels' buttons over
+   them, each clipped to its panel's outline, so a tap anywhere on a panel, its window too, opens
+   it; from 560 px each plate carries its reading's figures, muted in the factory band. A panel's
+   popover hangs under the panel's icon and its reading on a drawing from 560 px, or over the icon
+   where the screen has no room below, and on a narrower one docks under the drawing and its side
+   label, at its width, so it never covers a panel. A browser without anchor positioning, and a
+   screen at most 480 px tall, show it as a sheet at the screen's bottom edge, and a browser
+   without the Popover API shows neither the panels' buttons nor their popovers, which the tables
+   stand in for. Under forced colours the drawing keeps its own paint in the system's colours, as
+   the states stay apart by their patterns, dashes, glyphs and rings (DESIGN §8.8). */
+
+@layer components {
+  /* The diagram: the drawing between its side labels, as wide as its column up to --diagram-width */
+  .diagram {
+    container: diagram / inline-size;
+    width: min(100%, var(--diagram-width));
+    anchor-name: var(--dock);
+  }
+
+  .diagram-drawing {
+    position: relative;
+  }
+
+  .diagram-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    /* The patterns of the drawing's tier, which diagram-drawing.tsx names for its instance */
+    --diagram-dots: var(--diagram-dots-1);
+    --diagram-hatch: var(--diagram-hatch-1);
+    --diagram-cross: var(--diagram-cross-1);
+  }
+
+  /* Glass and lights: a dark tone in a fine line, the line drawn inside them as a panel's is */
+  .diagram-detail {
+    fill: var(--surface-1);
+    stroke: var(--line);
+    stroke-width: var(--diagram-detail);
+  }
+
+  .diagram-detail[data-kind="wheel"] {
+    fill-rule: evenodd;
+    stroke-width: var(--line-data);
+  }
+
+  .diagram-detail[data-kind="trim"] {
+    fill: var(--surface-2);
+    stroke-width: var(--line-data);
+  }
+
+  .diagram-detail[data-kind="seam"] {
+    fill: none;
+    stroke-width: var(--line-data);
+  }
+
+  /* The state layer: each panel outlined and patterned by its state (§3.8) */
+  .diagram-state {
+    fill: none;
+    fill-rule: evenodd;
+    stroke-width: var(--diagram-outline);
+    stroke-linejoin: round;
+  }
+
+  .diagram-state[data-state="original"] {
+    stroke: var(--ink);
+  }
+
+  .diagram-state[data-state="touch_up"] {
+    fill: var(--diagram-dots);
+    stroke: var(--warn);
+    stroke-opacity: 0.6;
+  }
+
+  .diagram-state[data-state="repainted"] {
+    fill: var(--diagram-hatch);
+    stroke: var(--warn);
+  }
+
+  .diagram-state[data-state="replaced"] {
+    fill: var(--diagram-cross);
+    stroke: var(--fail);
+  }
+
+  .diagram-state[data-state="unknown"] {
+    stroke: var(--meta);
+    stroke-dasharray: var(--diagram-dash) var(--diagram-dash-gap);
+  }
+
+  /* What the patterns draw: --warn for touch-up, at 60%, and repainted, --fail for replaced */
+  .diagram-paint-touch {
+    fill: var(--warn);
+    fill-opacity: 0.6;
+  }
+
+  .diagram-paint-warn {
+    fill: var(--warn);
+  }
+
+  .diagram-paint-fail {
+    fill: var(--fail);
+  }
+
+  /* The shut lines: a seam in the page's ground over every panel's, glass's and light's edge */
+  .diagram-seams {
+    fill: none;
+    stroke: var(--bg);
+    stroke-width: var(--diagram-seam);
+  }
+
+  /* The icons, upright in both languages, each on a plate at its panel's icon point */
+  .diagram-plates {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* A panel's pin: its icon's plate, centred on the icon point, and the reading under it on a
+     drawing wide enough. It's the box the panel's popover hangs from, so the popover clears both,
+     and it centres the plate on the point by its insets, not a transform, which Firefox's anchor
+     positioning ignores (D-051) */
+  .diagram-pin {
+    --plate: var(--diagram-plate);
+    position: absolute;
+    /* The drawing turns rather than mirrors in Arabic, so a point on it is physical */
+    left: calc(var(--x) * 100% - var(--plate) / 2);
+    top: calc(var(--y) * 100% - var(--plate) / 2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: var(--plate);
+    anchor-name: var(--anchor);
+  }
+
+  .diagram-plate {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--plate);
+    height: var(--plate);
+    border-radius: calc(infinity * 1px);
+    background-color: var(--bg);
+    color: var(--state-ink);
+  }
+
+  .diagram-plate:is([data-state="touch_up"], [data-state="repainted"], [data-state="replaced"]) {
+    border: var(--diagram-ring) solid currentColor;
+  }
+
+  .diagram-plate > svg {
+    width: var(--diagram-glyph);
+    height: var(--diagram-glyph);
+  }
+
+  /* A panel's paint reading, its figures under its plate on a drawing wide enough for them, on the
+     ground: --ink past the factory band, --muted in it. As wide as its figures, which its type step
+     would let wrap in the plate's width, and centred under the plate, past its edges where wider */
+  .diagram-reading {
+    display: none;
+    width: max-content;
+    padding-inline: --spacing(1);
+    background-color: var(--bg);
+    color: var(--ink);
+  }
+
+  .diagram-reading[data-band="factory"] {
+    color: var(--muted);
+  }
+
+  /* The readings' unit, named once at the end of the upper side label's line, where they show */
+  .diagram-unit {
+    display: none;
+  }
+
+  /* Each state's colour, which its plate, its outline under a fine pointer and its swatch take */
+  :is(.diagram-plate, .diagram-panel, .diagram-swatch)[data-state="original"] {
+    --state-ink: var(--ink);
+  }
+
+  :is(.diagram-plate, .diagram-panel, .diagram-swatch):is([data-state="touch_up"], [data-state="repainted"]) {
+    --state-ink: var(--warn);
+  }
+
+  :is(.diagram-plate, .diagram-panel, .diagram-swatch)[data-state="replaced"] {
+    --state-ink: var(--fail);
+  }
+
+  :is(.diagram-plate, .diagram-panel, .diagram-swatch)[data-state="unknown"] {
+    --state-ink: var(--meta);
+  }
+
+  /* Original paint's plate is muted, so the eye goes to the findings' plates */
+  .diagram-plate[data-state="original"] {
+    color: var(--muted);
+  }
+
+  /* The panels' buttons: each at its outline's box, clipped to the outline */
+  .diagram-panels {
+    position: absolute;
+    inset: 0;
+  }
+
+  .diagram-panel {
+    position: absolute;
+    left: calc(var(--x) * 100%);
+    top: calc(var(--y) * 100%);
+    width: calc(var(--w) * 100%);
+    height: calc(var(--h) * 100%);
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    clip-path: var(--hit);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The ring inside the panel shows the focus, as the clip would cut an outline round it */
+  .diagram-panel:focus-visible {
+    outline: none;
+  }
+
+  /* The outline a fine pointer and the focus draw over the panel's own, clipped inside it */
+  .diagram-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke-width: var(--diagram-outline-hover);
+    pointer-events: none;
+  }
+
+  .diagram-panel[data-state="unknown"] .diagram-ring {
+    stroke-dasharray: var(--diagram-dash) var(--diagram-dash-gap);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .diagram-panel:hover .diagram-ring {
+      stroke: var(--state-ink);
+    }
+  }
+
+  .diagram-panel:is(:focus-visible, :has(+ :popover-open)) .diagram-ring {
+    stroke: var(--accent);
+    stroke-width: var(--diagram-outline-focus);
+    stroke-dasharray: none;
+  }
+
+  /* A panel's popover. Where the browser can place it by its anchor and the screen has the room, it
+     hangs from the panel's pin, its icon and reading: under the pin, centred on it, or over it where
+     the screen has no room below; on a narrow drawing it docks under the drawing at its width.
+     Elsewhere, in a browser without anchor positioning and on a screen at most 480 px tall, too
+     short for a popover beside its pin, it's a sheet along the screen's bottom edge (DESIGN §5.2,
+     §8.4, §10.3). --popover-place tells the island which (inspection-enhance.tsx). Open, it's in
+     the top layer, over the page's header and bottom bar, so the island clips it where it passes
+     under them, as the page's words do: --clip-top and --clip-bottom are how far it runs under
+     each. The sheet sits under a 48 px band of the page, as the bottom sheet does. Where it is
+     taller it scrolls in itself, by a popover's own overflow, and its scroll stops at its end
+     rather than move the page, as the bottom sheet's does (DESIGN §6.1); its words clear the home
+     indicator and the notches, as the page's do. */
+  .panel-popover {
+    --popover-place: sheet;
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-height: calc(100dvh - --spacing(12));
+    margin: 0;
+    padding: --spacing(4);
+    padding-right: max(--spacing(4), env(safe-area-inset-right));
+    padding-bottom: calc(--spacing(4) + env(safe-area-inset-bottom));
+    padding-left: max(--spacing(4), env(safe-area-inset-left));
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    background-color: var(--surface-2);
+    color: var(--ink);
+    box-shadow: var(--shadow-overlay);
+    clip-path: inset(var(--clip-top, -100vmax) -100vmax var(--clip-bottom, -100vmax));
+    opacity: 0;
+    transform: scale(var(--entry-scale));
+    transform-origin: 50% 100%;
+    transition:
+      opacity var(--dur-tip) var(--ease-out),
+      transform var(--dur-tip) var(--ease-out),
+      overlay var(--dur-tip) allow-discrete,
+      display var(--dur-tip) allow-discrete;
+  }
+
+  @supports (position-area: block-end) {
+    /* Hung from its pin, not the panel, as a panel as tall as a bumper would leave it no room either
+       side in the middle of a laptop's screen. It's placed against the screen, which it tries to
+       fit, as against the page's whole height Chromium would never flip it and Safari would flip it
+       past the screen's top. Its margins keep it within the page's gutters, clear of a notch, off
+       what holds the screen's bottom edge, and over the pin clear of the header (DESIGN §7.1.1,
+       §8.4) */
+    @media (height > 30rem) {
+      .panel-popover {
+        --popover-place: pin;
+        position-anchor: var(--anchor);
+        position-area: block-end;
+        position-try-fallbacks: --panel-popover-over;
+        inset: auto;
+        width: min(var(--popover-width), 100vw - var(--gutter-left) - var(--gutter-right));
+        max-height: none;
+        margin: var(--popover-gap) var(--gutter-right) calc(var(--popover-gap) + var(--page-end)) var(--gutter-left);
+        padding: --spacing(4);
+        overflow: visible;
+        transform-origin: var(--caret-x, 50%) 0;
+      }
+    }
+
+    /* Docked, it's placed in the page, under the drawing, which makes room for it, so the island
+       can bring it into view, which WebKit and Firefox can't for a popover placed against the
+       screen (D-051) */
+    @container diagram (width < 560px) {
+      .panel-popover {
+        --popover-place: dock;
+        position: absolute;
+        position-anchor: var(--dock);
+        position-area: none;
+        position-try-fallbacks: none;
+        inset: anchor(bottom) anchor(right) auto anchor(left);
+        width: auto;
+        max-height: none;
+        margin: var(--popover-gap) 0 0;
+        padding: --spacing(4);
+        overflow: visible;
+        transform-origin: 50% 0;
+      }
+    }
+  }
+
+  @position-try --panel-popover-over {
+    position-area: block-start;
+    margin-block: var(--header-height) var(--popover-gap);
+  }
+
+  .panel-popover:popover-open {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    .panel-popover:popover-open {
+      opacity: 0;
+      transform: scale(var(--entry-scale));
+    }
+  }
+
+  /* From the keyboard, and from one panel to the next, a popover shows at once (DESIGN §4.2, §5.2) */
+  .panel-popover[data-instant] {
+    transition-duration: 0s;
+  }
+
+  /* The caret, on a wide drawing, at the panel's icon point (inspection-enhance.tsx). Its translate
+     moves it, which lays nothing out, as Firefox lays an open popover out off its pin once its
+     caret's left moves (D-051) */
+  .panel-popover[data-caret]::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    width: var(--popover-caret);
+    height: var(--popover-caret);
+    translate: calc(var(--caret-x) - var(--popover-caret) / 2) calc(var(--popover-caret) / 2);
+    rotate: 45deg;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+    background-color: var(--surface-2);
+  }
+
+  /* Over its pin, where the screen has no room below, it grows from its bottom */
+  .panel-popover[data-caret="above"] {
+    transform-origin: var(--caret-x) 100%;
+  }
+
+  .panel-popover[data-caret="above"]::before {
+    top: 100%;
+    bottom: auto;
+    translate: calc(var(--caret-x) - var(--popover-caret) / 2) calc(var(--popover-caret) / -2);
+    rotate: 225deg;
+  }
+
+  @container diagram (width >= 400px) {
+    .diagram-svg {
+      --diagram-dots: var(--diagram-dots-2);
+      --diagram-hatch: var(--diagram-hatch-2);
+      --diagram-cross: var(--diagram-cross-2);
+    }
+
+    .diagram-pin {
+      --plate: var(--diagram-plate-md);
+    }
+
+    .diagram-plate > svg {
+      width: var(--diagram-glyph-md);
+      height: var(--diagram-glyph-md);
+    }
+  }
+
+  @container diagram (width >= 560px) {
+    .diagram-svg {
+      --diagram-dots: var(--diagram-dots-3);
+      --diagram-hatch: var(--diagram-hatch-3);
+      --diagram-cross: var(--diagram-cross-3);
+    }
+
+    .diagram-pin {
+      --plate: var(--diagram-plate-lg);
+    }
+
+    .diagram-plate > svg {
+      width: var(--diagram-glyph-lg);
+      height: var(--diagram-glyph-lg);
+    }
+
+    .diagram-reading,
+    .diagram-unit {
+      display: block;
+    }
+  }
+
+  /* A browser without the Popover API, as Safari 16, can't open a popover, so neither the panels'
+     buttons nor their popovers, which their group holds, show there: the drawing keeps its icons,
+     and the tables say it all */
+  @supports not selector(:popover-open) {
+    .diagram-panels {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel-popover,
+    .panel-popover:popover-open {
+      transform: none;
+    }
+
+    @starting-style {
+      .panel-popover:popover-open {
+        transform: none;
+      }
+    }
+  }
+
+  /* A state's swatch, in the key and the tables: a small panel in the state's outline and pattern */
+  .diagram-swatch {
+    flex: none;
+    width: var(--diagram-swatch-width);
+    height: var(--diagram-swatch-height);
+    overflow: visible;
+    fill: none;
+    stroke: var(--state-ink);
+    stroke-width: var(--line-data);
+  }
+
+  .diagram-swatch[data-state="touch_up"] {
+    fill: var(--swatch-dots);
+    stroke-opacity: 0.6;
+  }
+
+  .diagram-swatch[data-state="repainted"] {
+    fill: var(--swatch-hatch);
+  }
+
+  .diagram-swatch[data-state="replaced"] {
+    fill: var(--swatch-cross);
+  }
+
+  .diagram-swatch[data-state="unknown"] {
+    stroke-dasharray: var(--diagram-swatch-dash);
+  }
+
+  /* The advisory's icon, in a box as tall as the first line, so it centres on it */
+  .inspection-advisory > span {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 1lh;
+  }
+
+  /* A mechanical chip: a finding's ringed in its state's colour, as a panel's plate is, and every
+     chip the ring's width, so they all stand the same size */
+  .mech-chip {
+    border: var(--diagram-ring) solid transparent;
+  }
+
+  .mech-chip[data-state="notes"] {
+    border-color: var(--warn);
+  }
+
+  .mech-chip[data-state="issue"] {
+    border-color: var(--fail);
+  }
+
+  @media (forced-colors: active) {
+    :is(.diagram-drawing, .diagram-swatch, .diagram-sprite) {
+      forced-color-adjust: none;
+      --ink: CanvasText;
+      --muted: CanvasText;
+      --warn: CanvasText;
+      --fail: CanvasText;
+      --meta: CanvasText;
+      --line: CanvasText;
+      --bg: Canvas;
+      --surface-1: Canvas;
+      --surface-2: Canvas;
+      --accent: Highlight;
+    }
+
+    .diagram-state[data-state="touch_up"],
+    .diagram-swatch[data-state="touch_up"] {
+      stroke-opacity: 1;
+    }
+
+    .diagram-paint-touch {
+      fill-opacity: 1;
+    }
+
+    /* The popover's words take the system's colours again */
+    .panel-popover {
+      forced-color-adjust: auto;
+    }
+  }
+}

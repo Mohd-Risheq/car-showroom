@@ -339,10 +339,18 @@ function ogImageOf(row: CarPageMediaRow | undefined): PublicFile | null {
   return row === undefined ? null : publicFile(row.id, row.variants, row.width, row.height);
 }
 
-function reportOf(row: CarPageMediaRow | undefined): PublicInspection["report"] {
-  if (row === undefined) return null;
-  const src = row.variants?.src;
-  if (src === undefined) return incompleteMedia(row.id);
+/**
+ * FR-13.4's report: null where the dealer gave none, and unavailable where the one they gave isn't a
+ * ready report with a file, which the page says and the log records (FR-13's error state)
+ */
+function reportOf(media: ReadonlyMap<string, CarPageMediaRow>, mediaId: string | null): PublicInspection["report"] {
+  if (mediaId === null) return null;
+  const row = fileOf(media, mediaId, "inspection_report");
+  const src = row?.variants?.src;
+  if (row === undefined || src === undefined) {
+    incompleteMedia(mediaId);
+    return "unavailable";
+  }
   // A PDF has no pixel size
   return { src, format: row.mime === MEDIA_TYPES.pdf ? "pdf" : "image", width: row.width, height: row.height };
 }
@@ -376,7 +384,8 @@ function inspectionOf(rows: readonly CarPageInspectionRow[], context: Inspection
   return {
     declaredOn: inspection.inspectedOn ?? ammanDate(inspection.updatedAt),
     testCenterName: inspection.testCenterName,
-    report: reportOf(fileOf(context.media, inspection.reportMediaId, "inspection_report")),
+    report: reportOf(context.media, inspection.reportMediaId),
+    bands: context.bands,
     filled: inspectionFilled([...panels.map((panel) => panel.state), chassisState, engineState, gearboxState]),
     panels,
     mechanical: {

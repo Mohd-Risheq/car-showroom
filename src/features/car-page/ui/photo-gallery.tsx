@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type ComponentType,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -14,16 +13,15 @@ import {
 import { flushSync } from "react-dom";
 import { buttonClasses } from "@/components/ui/button-classes";
 import { TOGGLE_CHIP } from "@/components/ui/chip-classes";
-import { type Input, inputOfClick } from "@/components/ui/dialog-input";
 import { Figures } from "@/components/ui/figures";
 import { reportClientError } from "@/lib/analytics/track";
+import { stepFromKey, stepTo } from "@/lib/arrow-keys";
 import { cn } from "@/lib/class-names";
 import type { PhotoGroup } from "@/lib/db/enums";
 import type { LocalizedText } from "@/lib/i18n/bilingual";
-import { onDemand } from "@/lib/on-demand";
-import { followsOnPage, IMPERFECTIONS_ID, inGroup, railOf, stepFromKey, stepTo } from "../domain/gallery";
+import { followsOnPage, IMPERFECTIONS_ID, inGroup, railOf } from "../domain/gallery";
 import { CarPhoto, frameColor, PhotoCount, PhotoThumbnail } from "./photo-parts";
-import type { PhotoViewerProps } from "./photo-viewer";
+import { useViewerOnDemand } from "./viewer-on-demand";
 
 // FR-10's gallery on the page, in the browser (DESIGN §7.2.3). One track holds every photo: a phone
 // swipes through it natively, and a desktop shows a photo at a time from the rail under it. The
@@ -120,31 +118,17 @@ const INTENT = ["pointerdown", "focusin", "wheel"] as const;
 const STAGE_SIZES = "(min-width: 110rem) 61rem, (min-width: 64rem) 58vw, 100vw";
 const THUMBNAIL_SIZES = "(min-width: 110rem) 7.75rem, 8vw";
 
-/**
- * The fullscreen viewer, which loads when a finger or the focus lands on what opens it. Offline it
- * stays closed, and the next press loads it again (D-047).
- */
-const loadViewer = onDemand(() => import("./photo-viewer").then(({ PhotoViewer }) => PhotoViewer), "CHUNK_VIEWER");
-
 export function PhotoGallery({ photos, chips, tick, fullscreen, words, dir }: PhotoGalleryProps) {
   const [group, setGroup] = useState<PhotoGroup | null>(null);
   const [current, setCurrent] = useState(photos[0]?.id);
   const [intent, setIntent] = useState(false);
-  const [Viewer, setViewer] = useState<ComponentType<PhotoViewerProps> | null>(null);
-  const [open, setOpen] = useState(false);
+  const { Viewer, open, setOpen, openedBy, prepare, show } = useViewerOnDemand();
   /** The photo the viewer shows, from its first open */
   const [viewed, setViewed] = useState<string>();
-  /** How the visitor opened the viewer: from the keyboard it shows at once (DESIGN §4.2) */
-  const [openedBy, setOpenedBy] = useState<Input>("pointer");
   const gallery = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLUListElement>(null);
   /** What opened the viewer, which the focus goes back to when it closes (FR-10.7) */
   const opener = useRef<HTMLElement | null>(null);
-  /**
-   * Whether the page is on the screen, so a viewer whose code arrives after a navigation away opens
-   * nothing
-   */
-  const onScreen = useRef(false);
   /** The photos whose files didn't load, which show as neutral tiles (FR-10) */
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
   const shown = inGroup(photos, group);
@@ -228,16 +212,6 @@ export function PhotoGallery({ photos, chips, tick, fullscreen, words, dir }: Ph
     };
   }, [photos]);
 
-  // A page Next.js keeps, hidden, after a navigation away closes its viewer, which would otherwise
-  // hold the focus and the page's scroll from the page that follows (Activity)
-  useEffect(() => {
-    onScreen.current = true;
-    return () => {
-      onScreen.current = false;
-      setOpen(false);
-    };
-  }, []);
-
   // A filter, once it shows, brings in the photo it chose
   const filtered = useRef(group);
   useLayoutEffect(() => {
@@ -257,25 +231,11 @@ export function PhotoGallery({ photos, chips, tick, fullscreen, words, dir }: Ph
     slide?.querySelector("button")?.focus({ preventScroll: true });
   }
 
-  function prepare() {
-    loadViewer((component) => setViewer(() => component));
-  }
-
   function view(at: string | undefined, event: MouseEvent<HTMLButtonElement>) {
     if (at === undefined) return;
     opener.current = event.currentTarget;
     setViewed(at);
-    setOpenedBy(inputOfClick(event));
-    if (Viewer !== null) {
-      setOpen(true);
-      return;
-    }
-    loadViewer((component) => {
-      if (!onScreen.current) return;
-      // It mounts closed, then opens: a dialog that mounts open skips its entrance
-      flushSync(() => setViewer(() => component));
-      setOpen(true);
-    });
+    show(event);
   }
 
   function toggleGroup(chip: PhotoGroup) {

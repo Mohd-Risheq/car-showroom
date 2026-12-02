@@ -254,6 +254,41 @@
   --line-scan: 1.5px;
 }
 
+/* DESIGN §3.7 and §3.8: the inspection diagram's line system, in screen pixels at any size, as its
+   strokes don't scale (inspection.css). A panel's outline is a stroke clipped to the panel, twice the
+   width that shows, and a seam in the page's ground cuts it at each shut line; it thickens under a
+   fine pointer, and in --accent on the focused panel and the open one. Glass and lights take the
+   same line inside them. A panel not inspected dashes its outline. Each state's icon sits on a
+   plate in the page's ground, ringed in the state's colour on a finding, and the plates grow with
+   the drawing: 24 px under a 400 px drawing, 28 from 400 and 32 from 560, their glyphs 16, 20 and
+   24 px (D-051). The drawing stops at 720 px, where its lines stay fine. */
+:root {
+  --diagram-width: 45rem;
+  --diagram-seam: 1.5px;
+  --diagram-outline: 4px;
+  --diagram-outline-hover: 5.5px;
+  --diagram-outline-focus: 6.5px;
+  --diagram-detail: 3.5px;
+  --diagram-dash: 6px;
+  --diagram-dash-gap: 4px;
+  --diagram-ring: 1.5px;
+  --diagram-plate: 1.5rem;
+  --diagram-glyph: 1rem;
+  --diagram-plate-md: 1.75rem;
+  --diagram-glyph-md: 1.25rem;
+  --diagram-plate-lg: 2rem;
+  --diagram-glyph-lg: 1.5rem;
+  /* A state's swatch in the key and the tables: a small panel in its outline and pattern */
+  --diagram-swatch-width: 1.75rem;
+  --diagram-swatch-height: 1.25rem;
+  --diagram-swatch-dash: 4px 3px;
+  /* A panel's popover: this far from its panel's pin, its icon and reading, or from the drawing it
+     docks under, at most this wide, with a caret this size */
+  --popover-gap: 0.75rem;
+  --popover-width: 20rem;
+  --popover-caret: 0.75rem;
+}
+
 /* DESIGN §3.5: the focus ring, never removed, on keyboard focus (globals.css) */
 :root {
   --focus-ring-width: 2px;
@@ -430,6 +465,8 @@
      rather than squeeze its columns, and the column of its rows' headings, which holds as it scrolls */
   --container-table: 50em;
   --container-table-head: 8em;
+  /* A table of three columns, as the inspection's mechanical items, beside another from 1440 px */
+  --container-table-narrow: 32em;
   /* Tailwind's older max-w-prose, outside the container namespace */
   --max-width-prose: initial;
   /* DESIGN §3.4's breakpoints: the base styles from 320 px, then sm at 360 px, the reference phone,

@@ -269,6 +269,7 @@ describe("resolveCarPage: the car", () => {
         declaredOn: "2026-10-24",
         testCenterName: "Amman test centre",
         report: { src: `/f/${MEDIA.report}`, format: "pdf", width: null, height: null },
+        bands: { factoryMax: 180, refinishMax: 300 },
         // 12 known panels, and the chassis and engine
         filled: 14,
         panels: PANEL_IDS.map((panelId) => ({
@@ -392,8 +393,9 @@ describe("resolveCarPage: the car's sections", () => {
     expect(car.photos.map((each) => each.id)).toStrictEqual([MEDIA.og, MEDIA.second, MEDIA.first]);
   });
 
-  it("takes a link preview or a report only from a file of that kind", () => {
+  it("takes a link preview or a report only from a file of that kind, and a report of another as unavailable", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const car = carOf(
       rows({
         car: [carRow({ ogMediaId: MEDIA.first })],
@@ -401,7 +403,7 @@ describe("resolveCarPage: the car's sections", () => {
       }),
     );
     expect(car.ogImage).toBeNull();
-    expect(car.inspection?.report).toStrictEqual(null);
+    expect(car.inspection?.report).toBe("unavailable");
     const image = carOf(
       rows({
         media: [
@@ -416,6 +418,24 @@ describe("resolveCarPage: the car's sections", () => {
       width: 2560,
       height: 1707,
     });
+  });
+
+  it("says a report the dealer gave is unavailable when its file can't be shown, and logs it (FR-13)", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const others = rows().media.filter((each) => each.id !== MEDIA.report);
+    // Not among the ready files, as one still processing or failed isn't
+    expect(carOf(rows({ media: others })).inspection?.report).toBe("unavailable");
+    // Ready, without its file
+    const fileless = file(MEDIA.report, "inspection_report", { mime: "application/pdf", variants: null });
+    expect(carOf(rows({ media: [...others, fileless] })).inspection?.report).toBe("unavailable");
+    expect(logged.mock.calls.map(([line]) => JSON.parse(String(line)))).toStrictEqual([
+      { level: "error", code: "public_media_incomplete", mediaId: MEDIA.report },
+      { level: "error", code: "public_media_incomplete", mediaId: MEDIA.report },
+    ]);
+    // None given, none to show
+    expect(carOf(rows({ inspection: panelRows({ reportMediaId: null }) })).inspection?.report).toBeNull();
+    expect(logged).toHaveBeenCalledTimes(2);
   });
 
   it("dates an inspection by its own date when it has one", () => {

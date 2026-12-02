@@ -1,7 +1,17 @@
 "use client";
 
-import { catchError, type ErrorInfo } from "next/error";
-import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useRef, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
+import {
+  Component,
+  type ComponentType,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import type { ClientErrorCode } from "@/lib/analytics/client-errors";
 import { reportClientError } from "@/lib/analytics/track";
 import { NEAR_SCREEN_MARGIN } from "@/lib/near-screen";
@@ -13,25 +23,40 @@ import { NEAR_SCREEN_MARGIN } from "@/lib/near-screen";
 // the browser, as its code fails to load or it throws, leaves the section's one muted line in its
 // place, under the section's heading (DESIGN §7.2.3), and the failure counts once (NFR-OBS-02). A
 // section that keeps its static form when its island fails, as FR-14 and FR-17 ask, catches that
-// failure in its island.
+// failure in its island; one whose static form stands beside its island rather than in its place,
+// as FR-13's diagram does, has no line, and its island's failure only counts.
 
 type IslandProps<P> = {
   /** What the island renders from */
   island: P;
   /** What stands in the island's place until it is in: the section's static form, or a skeleton */
   children: ReactNode;
-  /** The section's line if the island fails: car.sectionError */
-  failure: string;
+  /** The section's line if the island fails: car.sectionError, or none beside a static form */
+  failure: string | null;
 };
 
+type BoundaryProps = { failure: string | null; code: ClientErrorCode; children: ReactNode };
+
 /** The section's line in its frame, in place of an island that failed, which counts once */
-const IslandBoundary = catchError(function IslandFailed(
-  { failure, code }: { failure: string; code: ClientErrorCode },
-  { error }: ErrorInfo,
-) {
-  useEffect(() => reportClientError(code, error), [code, error]);
-  return <p className="type-small text-muted">{failure}</p>;
-});
+class IslandBoundary extends Component<BoundaryProps, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(error: unknown) {
+    // Next.js's own signals, as notFound() or a bailout to client rendering, go on to Next.js
+    unstable_rethrow(error);
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown) {
+    reportClientError(this.props.code, error);
+  }
+
+  override render() {
+    const { failure, children } = this.props;
+    if (!this.state.failed) return children;
+    return failure === null ? null : <p className="type-small text-muted">{failure}</p>;
+  }
+}
 
 /**
  * A section's island, which loads its code from load once the section comes near the screen, and

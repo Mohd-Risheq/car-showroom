@@ -7,6 +7,8 @@
 /* The catalog's long model names, each in narrower letters where its usual ones would break it, and
    the longest smaller too (D-049), written by pnpm fonts:fallbacks */
 @import "./model-names.css";
+/* The inspection diagram's drawing, plates, buttons and popovers (DESIGN §3.7, §3.8, §5.2) */
+@import "./inspection.css";
 /* Readex Pro sets all text (DESIGN §3.3). next/font declares --font-readex-pro and
    --font-martian-mono on <html> (src/styles/fonts.ts), and font-fallbacks.css builds each type
    step's font stack from them: font-sans (body and small), font-lead, font-head, font-display and
@@ -336,17 +338,25 @@ html[data-demo-banner="hidden"] [data-demo-banner] {
   }
 }
 
+/* DESIGN §7.1.1: the page's gutters, which keep its content clear of the notch on a phone held
+   sideways (viewport-fit=cover): the page margin, or the safe area where that is wider. The safe
+   areas are physical sides, so the gutters are left and right. A panel's popover keeps within them
+   too (inspection.css). */
+:root {
+  --gutter-left: max(var(--spacing-page), env(safe-area-inset-left));
+  --gutter-right: max(var(--spacing-page), env(safe-area-inset-right));
+}
+
 /* DESIGN §7.1.1: a band that runs from edge to edge, as the header, the banner and the footer, keeps
-   its content clear of the notch on a phone held sideways (viewport-fit=cover): the page margin, or
-   the safe area where that is wider. The safe areas are physical sides, so this pads left and right. */
+   its content within the page's gutters */
 @utility px-band {
-  padding-left: max(var(--spacing-page), env(safe-area-inset-left));
-  padding-right: max(var(--spacing-page), env(safe-area-inset-right));
+  padding-left: var(--gutter-left);
+  padding-right: var(--gutter-right);
 }
 
 /* DESIGN §3.4: large media inside a band runs out to the screen's edges, as a car's photo does on a
-   phone: out through the band's margin, as far as the safe area, never into it */
+   phone: out through the band's gutter, as far as the safe area, never into it */
 @utility bleed-band {
-  margin-left: calc(env(safe-area-inset-left) - max(var(--spacing-page), env(safe-area-inset-left)));
-  margin-right: calc(env(safe-area-inset-right) - max(var(--spacing-page), env(safe-area-inset-right)));
+  margin-left: calc(env(safe-area-inset-left) - var(--gutter-left));
+  margin-right: calc(env(safe-area-inset-right) - var(--gutter-right));
 }

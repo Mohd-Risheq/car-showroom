@@ -7,13 +7,19 @@ import { buttonClasses } from "./button-classes";
 // its own type step and colour. The outline chip is a control, the round outline button with its
 // words at the small step (DESIGN §6.4), as the gallery's group chips and the evidence strip's are,
 // and a toggle chip, once pressed, is filled in --ink with its words and its tick in the page's
-// ground, under the pointer too.
+// ground, under the pointer too. A missing chip says what isn't there, as the evidence strip's
+// evidence.none does: the outline chip's shape with a dashed outline and its words in --muted, at
+// the content's weight, as it is text and not a control (DESIGN §7.2.3).
 
 /** A filled chip's classes */
 export const FILLED_CHIP = "whitespace-nowrap rounded-full bg-surface-3 px-3 py-1 surface-edge";
 
 /** An outline chip's classes */
 export const OUTLINE_CHIP = cn(buttonClasses(), "px-4 type-small");
+
+/** A missing chip's classes */
+export const MISSING_CHIP =
+  "inline-flex items-center justify-center gap-2 rounded-full border border-dashed border-line px-4 type-small text-muted";
 
 /** A toggle chip's classes, as its aria-pressed shows it */
 export const TOGGLE_CHIP = cn(

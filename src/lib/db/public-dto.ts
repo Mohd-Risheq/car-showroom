@@ -1,6 +1,7 @@
 import type {
   BaselineConsumption,
   HeroMarks,
+  MicronBands,
   RamadanSchedule,
   SocialLinks,
   WeeklyHours,
@@ -150,17 +151,25 @@ export type PublicPanel = {
 
 export type MechanicalItem = "chassis" | "engine" | "gearbox";
 
+/** FR-13.4's official report: its file, and whether it is a PDF or an image. A PDF has no size */
+export type PublicReport = {
+  readonly src: string;
+  readonly format: "pdf" | "image";
+  readonly width: number | null;
+  readonly height: number | null;
+};
+
 export type PublicInspection = {
   /** The inspection's date, else the Amman date of its last change (DESIGN §5.2) */
   readonly declaredOn: string;
   readonly testCenterName: string | null;
-  /** FR-13.4's official report. A PDF has no size */
-  readonly report: {
-    readonly src: string;
-    readonly format: "pdf" | "image";
-    readonly width: number | null;
-    readonly height: number | null;
-  } | null;
+  /**
+   * FR-13.4's official report; null without one, and unavailable where the dealer gave one whose
+   * file the page can't show, as FR-13's error state says
+   */
+  readonly report: PublicReport | "unavailable" | null;
+  /** BR-08: where the dealer's bands end, which a reading's ruler marks */
+  readonly bands: MicronBands;
   /** BR-07: known items of 16 */
   readonly filled: number;
   /** All 13, in PANEL_IDS order */

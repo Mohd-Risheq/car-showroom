@@ -1,5 +1,5 @@
-import type { KeyPress } from "@/features/car-page/domain/gallery";
 import type { PointerAt } from "@/features/car-page/domain/stage-gesture";
+import type { KeyPress } from "@/lib/arrow-keys";
 
 // What the unit tests of the car page's gallery and its fullscreen viewer give its gestures and its
 // keys: a phone's screen, a pointer as px from the screen's middle, and a key's press.

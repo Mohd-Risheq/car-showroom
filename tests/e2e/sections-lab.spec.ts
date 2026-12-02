@@ -160,6 +160,20 @@ test("leaves the section's line under its heading when its island's chunk fails 
   await expectProblems(page, problems, [...(browserName === "chromium" ? reports : []), caught]);
 });
 
+test("passes Next.js's own signals on, so an island's notFound() shows the 404, not its section's line", async ({
+  page,
+}) => {
+  const problems = await watchProblems(page);
+  const beacons = watchBeacons(page);
+  // The signal lab's island is on the first screen, so it comes in once the page has hydrated
+  await page.goto(`${LAB}/signal`);
+  await expect(page.getByRole("heading", { level: 2, name: "This page could not be found." })).toBeVisible();
+  await expect(page.getByText(car.sectionError, { exact: true })).toHaveCount(0);
+  await page.waitForTimeout(QUIET);
+  expect(beacons()).toStrictEqual([]);
+  await expectProblems(page, problems, []);
+});
+
 test.describe("without script", () => {
   test.use({ javaScriptEnabled: false });
 

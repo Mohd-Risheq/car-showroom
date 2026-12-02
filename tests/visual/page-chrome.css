@@ -1,0 +1,15 @@
+/*
+ * Applied while a visual test takes a screenshot of a part of a page (inspection.spec.ts): the
+ * page's header and a car page's action bar, fixed over the page, are hidden, and with them the clip
+ * that keeps an inspection popover under them. Over a part taller than the screen they show
+ * wherever the screen stands, and Chromium moves the page's scroll between the screenshots it
+ * compares when it takes one past the screen's edges.
+ */
+[data-site-header],
+[data-action-bar] {
+  visibility: hidden;
+}
+
+.panel-popover {
+  clip-path: none;
+}

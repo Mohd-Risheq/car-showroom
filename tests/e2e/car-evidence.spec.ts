@@ -11,9 +11,10 @@ import { expectProblems, watchProblems } from "../support/page-problems.ts";
 // FR-09.13's evidence strip under the facts (DESIGN §7.2.3), on copies of a seed car with photos of
 // their own (fixture-photos.ts), where a photo with a note is the close-up of a panel that isn't
 // original: a list of chips, each linking to where its evidence shows, which wrap and stay whole on
-// the narrowest screens. The close-ups' chip counts those in the gallery's imperfection group and
-// opens the gallery at the group's first photo (FR-09.13a), however often it is followed. A car
-// without one has no chip, and so far no strip (FR-09.13c, D-046).
+// the narrowest screens. The inspection's chip leads on every car's page. The close-ups' chip counts
+// those in the gallery's imperfection group and opens the gallery at the group's first photo
+// (FR-09.13a), however often it is followed; a car without one has no close-ups' chip (FR-09.13c,
+// D-046).
 
 const LOCALES = ["ar", "en"] as const;
 
@@ -72,18 +73,24 @@ for (const locale of LOCALES) {
     const slug = await fixtures.copy("s01", "published", { photos: PHOTOS });
     await page.goto(`/${locale}/cars/${slug}`);
     const strip = stripOf(page, locale);
-    await expect(strip.getByRole("listitem")).toHaveCount(1);
-    const link = strip.getByRole("link", { name: closeups(locale, 2), exact: true });
+    // The inspection's chip, then the close-ups'
+    const items = strip.getByRole("listitem");
+    await expect(items).toHaveCount(2);
+    const inspection = items.first().getByRole("link");
+    await expect(inspection).toHaveAttribute("href", "#inspection");
+    const link = items.nth(1).getByRole("link", { name: closeups(locale, 2), exact: true });
     await expect(link).toHaveAttribute("href", "#photos-imperfection");
     expect(await seriousA11yIssues(page)).toStrictEqual([]);
 
-    // On a 320 and a 360 px screen the chip fits the page, 44 px tall at least
+    // On a 320 and a 360 px screen the chips fit the page, each 44 px tall at least
     const overflows = () => strip.evaluate((list) => list.scrollWidth - list.clientWidth);
     for (const width of [320, 360]) {
       await page.setViewportSize({ width, height: 780 });
       expect(await sideways(page), `${width} px`).toBe(0);
       expect(await overflows(), `${width} px`).toBe(0);
-      expect((await link.boundingBox())?.height, `${width} px`).toBeGreaterThanOrEqual(44);
+      for (const each of [inspection, link]) {
+        expect((await each.boundingBox())?.height, `${width} px`).toBeGreaterThanOrEqual(44);
+      }
     }
     // With the text at twice its size its words wrap within the strip, the chip growing to hold them
     await page.evaluate(() => {
@@ -144,7 +151,9 @@ test("the close-ups' chip opens the gallery at the imperfections' first, however
   expect(await page.evaluate(() => "stayed" in window)).toBe(true);
 });
 
-test("leaves the strip out for a car whose close-ups are none of its imperfections (FR-09.13c)", async ({ page }) => {
+test("leaves the close-ups' chip out for a car whose close-ups are none of its imperfections (FR-09.13c)", async ({
+  page,
+}) => {
   const slug = await fixtures.copy("s01", "published", {
     photos: [
       { group: "exterior" },
@@ -155,5 +164,9 @@ test("leaves the strip out for a car whose close-ups are none of its imperfectio
   await page.goto(`/en/cars/${slug}`);
   await hydrated(page, "en");
   await expect(chip(page, "en", "imperfection")).toBeVisible();
-  await expect(stripOf(page, "en")).toHaveCount(0);
+  // The strip holds the inspection's chip alone
+  const strip = stripOf(page, "en");
+  await expect(strip.getByRole("listitem")).toHaveCount(1);
+  await expect(strip.getByRole("link")).toHaveCount(1);
+  await expect(strip.getByRole("link")).toHaveAttribute("href", "#inspection");
 });

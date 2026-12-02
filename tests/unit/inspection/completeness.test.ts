@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { INSPECTION_ITEMS, inspectionFilled } from "@/features/inspection/domain/completeness";
+import { INSPECTION_ITEMS, inspectionFilled, inspectionLabel } from "@/features/inspection/domain/completeness";
 import { micronBand } from "@/features/inspection/domain/micron-band";
-import { MECH_STATES, PANEL_IDS, PANEL_STATES } from "@/lib/db/enums";
+import { panelCounts } from "@/features/inspection/domain/panel-counts";
+import { MECH_STATES, PANEL_IDS, PANEL_STATES, type PanelState } from "@/lib/db/enums";
 
-// BR-07's completeness and BR-08's advisory bands, which the cards and the car page share
+// BR-07's completeness and its label, the counts of the panels in each state, and BR-08's advisory
+// bands, which the cards and the car page share
 
 describe("BR-07: an inspection's completeness", () => {
   it("counts the 13 panels and 3 mechanical items", () => {
@@ -15,6 +17,40 @@ describe("BR-07: an inspection's completeness", () => {
     expect(inspectionFilled(known)).toBe(known.length);
     expect(inspectionFilled(["unknown", "original", "unknown", "issue"])).toBe(2);
     expect(inspectionFilled([])).toBe(0);
+  });
+});
+
+describe("BR-07: an inspection's label", () => {
+  it("is Inspected only when all 16 items are known", () => {
+    expect(inspectionLabel(INSPECTION_ITEMS)).toBe("inspected");
+  });
+
+  it("is Partial inspection while some items are known and some aren't (FR-13.5)", () => {
+    for (const filled of [1, 3, 9, 13, 15]) expect(inspectionLabel(filled), String(filled)).toBe("partial");
+  });
+
+  it("is none while no item is known, and for a car without an inspection (FR-13.5a, FR-13.6)", () => {
+    expect(inspectionLabel(0)).toBeNull();
+    expect(inspectionLabel(null)).toBeNull();
+  });
+});
+
+describe("the panels' counts", () => {
+  it("counts the panels in each state, a state with none at 0", () => {
+    const states: PanelState[] = [
+      "touch_up",
+      "repainted",
+      "repainted",
+      "unknown",
+      ...Array<PanelState>(9).fill("original"),
+    ];
+    expect(panelCounts(states.map((state) => ({ state })))).toStrictEqual({
+      original: 9,
+      touch_up: 1,
+      repainted: 2,
+      replaced: 0,
+      unknown: 1,
+    });
   });
 });
 

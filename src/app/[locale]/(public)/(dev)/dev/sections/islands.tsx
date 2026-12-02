@@ -16,6 +16,11 @@ export const BrokenIsland = nearViewport(
   "SECTION_LAB",
 );
 
+export const SignalIsland = nearViewport(
+  async () => ({ default: (await import("./lab-islands")).IslandThatCallsNotFound }),
+  "SECTION_LAB",
+);
+
 const subscribe = () => () => {};
 
 /** Whether the page has hydrated */

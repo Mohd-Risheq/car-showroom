@@ -10,7 +10,8 @@ import { e2eStore } from "./e2e-store.ts";
 // store, which every copy that shows it shares, and the global teardown removes. A photo's address
 // is a path on the site, as the seed's are, so the page shows it on whichever origin a test reaches
 // it by: the WebKit projects come through the HTTPS proxy. A test can watch which files a page asks
-// for. TC-10-1's 18 photos are here for the gallery's and the viewer's journeys and baselines.
+// for. TC-10-1's 18 photos are here for the gallery's and the viewer's journeys and baselines. A
+// copy's official report, a PDF or a scan of the sheet, is stored the same way (FR-13.4).
 
 /** A copy's photo, and what a test needs of it */
 export type FixturePhoto = {
@@ -102,24 +103,66 @@ export function watchPhotoFiles(page: Page): () => string[] {
 
 const heightOf = (width: number, photo: FixturePhoto) => (photo.portrait ? (width * 4) / 3 : (width * 3) / 4);
 
-/**
- * The file's size, once it is in the store: written beside it, then moved in whole, as the workers
- * share the store
- */
-async function stored(file: string, width: number, photo: FixturePhoto, place: number, color: string): Promise<number> {
-  const known = written.get(file);
-  if (known !== undefined) return known;
-  const height = heightOf(width, photo);
-  const number = `<svg width="${width}" height="${height}"><text x="50%" y="50%" fill="#ffffff" font-family="sans-serif" font-size="${height / 3}" text-anchor="middle" dominant-baseline="central">${place}</text></svg>`;
-  const image = await sharp({ create: { width, height, channels: 3, background: color } })
-    .composite([{ input: Buffer.from(number) }])
+/** A field of the colour with the text in its middle, in white, as a WebP */
+function field(width: number, height: number, color: string, text: string): Promise<Buffer> {
+  const label = `<svg width="${width}" height="${height}"><text x="50%" y="50%" fill="#ffffff" font-family="sans-serif" font-size="${height / 3}" text-anchor="middle" dominant-baseline="central">${text}</text></svg>`;
+  return sharp({ create: { width, height, channels: 3, background: color } })
+    .composite([{ input: Buffer.from(label) }])
     .webp({ quality: 82 })
     .toBuffer();
+}
+
+/** The photo's file at the width, and its size once it is in the store */
+function stored(file: string, width: number, photo: FixturePhoto, place: number, color: string): Promise<number> {
+  return storedOnce(file, () => field(width, heightOf(width, photo), color, String(place)));
+}
+
+/**
+ * The file's size, once it is in the store: made, written beside it, then moved in whole, as the
+ * workers share the store
+ */
+async function storedOnce(file: string, make: () => Promise<Buffer>): Promise<number> {
+  const known = written.get(file);
+  if (known !== undefined) return known;
+  const contents = await make();
   const target = path.join(e2eStore(), FOLDER, file);
   await mkdir(path.dirname(target), { recursive: true });
   const draft = `${target}.${process.pid}.draft`;
-  await writeFile(draft, image);
+  await writeFile(draft, contents);
   await rename(draft, target);
-  written.set(file, image.length);
-  return image.length;
+  written.set(file, contents.length);
+  return contents.length;
+}
+
+/** A copy's official report (FR-13.4) and what its media row says of it: a PDF has no size */
+export type StoredReport = {
+  readonly src: string;
+  readonly mime: "application/pdf" | "image/webp";
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly bytes: number;
+};
+
+/** One blank A4 page, the least a PDF reader opens */
+const ONE_PAGE_PDF = [
+  "%PDF-1.4",
+  "1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj",
+  "2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj",
+  "3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]>> endobj",
+  "trailer <</Root 1 0 R>>",
+  "%%EOF",
+].join("\n");
+
+/** The report's sheet as an image, an A4 page at the seed photos' largest width */
+const SHEET = { width: 1200, height: 1697 };
+
+/** The official report's file, a PDF or a scan of the sheet, written to the store once */
+export async function storedReport(format: "pdf" | "image"): Promise<StoredReport> {
+  if (format === "pdf") {
+    const bytes = await storedOnce("report.pdf", async () => Buffer.from(ONE_PAGE_PDF));
+    return { src: `${SERVED_AT}/report.pdf`, mime: "application/pdf", width: null, height: null, bytes };
+  }
+  const { width, height } = SHEET;
+  const bytes = await storedOnce("report-sheet.webp", () => field(width, height, "#3d4a3d", "Report"));
+  return { src: `${SERVED_AT}/report-sheet.webp`, mime: "image/webp", width, height, bytes };
 }

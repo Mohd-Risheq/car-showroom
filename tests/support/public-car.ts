@@ -67,7 +67,7 @@ export function publicPanel(changes: Partial<PublicPanel> = {}): PublicPanel {
   return {
     panelId: "hood",
     state: "touch_up",
-    microns: 180,
+    microns: 210,
     band: "refinish",
     note: UNWRITTEN,
     closeupPhotoId: null,
@@ -77,15 +77,24 @@ export function publicPanel(changes: Partial<PublicPanel> = {}): PublicPanel {
 
 const SOUND = { state: "sound", note: UNWRITTEN } as const;
 
-/** An inspection with every panel original and every mechanical item sound, with the changes */
+/**
+ * An inspection with every panel original and every mechanical item sound, with the changes. How
+ * many of its items are known follows its states (BR-07), unless the changes say.
+ */
 export function publicInspection(changes: Partial<PublicInspection> = {}): PublicInspection {
+  const panels =
+    changes.panels ??
+    PANEL_IDS.map((panelId) => publicPanel({ panelId, state: "original", microns: 120, band: "factory" }));
+  const mechanical = changes.mechanical ?? { chassis: SOUND, engine: SOUND, gearbox: SOUND };
+  const states = [...panels.map((panel) => panel.state), ...Object.values(mechanical).map((item) => item.state)];
   return {
     declaredOn: "2026-10-24",
     testCenterName: null,
     report: null,
-    filled: 16,
-    panels: PANEL_IDS.map((panelId) => publicPanel({ panelId, state: "original", microns: 120, band: "factory" })),
-    mechanical: { chassis: SOUND, engine: SOUND, gearbox: SOUND },
+    bands: { factoryMax: 180, refinishMax: 300 },
+    filled: states.filter((state) => state !== "unknown").length,
+    panels,
+    mechanical,
     ...changes,
   };
 }

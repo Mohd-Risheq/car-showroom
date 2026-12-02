@@ -1,5 +1,5 @@
+import { nextSide } from "@/lib/arrow-keys";
 import { releaseVelocity, rubberBand, type Sample, shouldDismiss } from "@/lib/motion/drag-release";
-import { nextSide } from "./gallery";
 import { type PointerAt, TAP_SLOP } from "./stage-gesture";
 import { canZoomOut, type Point, type Size, swipeStep, type Zoom } from "./viewer";
 

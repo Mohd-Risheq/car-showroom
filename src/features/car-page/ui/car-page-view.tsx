@@ -6,6 +6,7 @@ import { CarFacts } from "./car-facts";
 import { CarGallery } from "./car-gallery";
 import { CarShare } from "./car-share";
 import { EvidenceStrip } from "./evidence-strip";
+import { InspectionTeaser } from "./inspection-teaser";
 import { CarSections } from "./sections";
 import { TitleBlock } from "./title-block";
 
@@ -40,7 +41,8 @@ export async function CarPageView({ car, url }: CarPageViewProps) {
           <div className="flex flex-col gap-10 lg:col-span-5 lg:gap-12">
             <TitleBlock car={car} locale={locale} names={names} url={url} t={t} />
             <CarFacts car={car} locale={locale} names={names} t={t} />
-            <EvidenceStrip car={car} t={t} />
+            <InspectionTeaser car={car} t={t} />
+            <EvidenceStrip car={car} locale={locale} t={t} />
           </div>
         </div>
         <CarSections car={car} locale={locale} names={names} t={t} />

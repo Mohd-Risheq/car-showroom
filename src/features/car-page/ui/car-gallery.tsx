@@ -5,7 +5,7 @@ import { largestVariant, smallestVariant, srcSetOf } from "@/lib/media/srcset";
 import { photoGroupsOf, railOf } from "../domain/gallery";
 import { closeupNotes, imperfectionNote, photoAlt } from "../domain/photo-alt";
 import { carTitleIn } from "../domain/title";
-import { type GalleryPhoto, type GalleryWords, PhotoGallery } from "./photo-gallery";
+import { type GalleryPhoto, type GalleryWords, PhotoGallery, type ViewerWords } from "./photo-gallery";
 import type { Translate } from "./translate";
 
 // FR-10's gallery, the stage's media (DESIGN §7.2.3). The server gives each photo its alt text
@@ -66,26 +66,31 @@ export function galleryWords(car: PublicCarDTO, locale: AppLocale, t: Translate)
   return {
     fullscreen: t("car.gallery.fullscreen"),
     more: Object.fromEntries([...rest].map((count) => [count, t("car.gallery.more", { count })])),
-    viewer: {
-      title: carTitleIn(car, locale),
-      groups: {
-        exterior: t("enum.photo_group.exterior"),
-        interior: t("enum.photo_group.interior"),
-        engine: t("enum.photo_group.engine"),
-        imperfection: t("enum.photo_group.imperfection"),
-      },
-      positions: Object.fromEntries(
-        [...totals].map((total) => [
-          total,
-          Array.from({ length: total }, (_, place) => t("car.gallery.position", { n: place + 1, total })),
-        ]),
-      ),
-      close: t("common.close"),
-      previous: t("common.previous"),
-      next: t("common.next"),
-      zoomIn: t("car.gallery.zoomIn"),
-      zoomOut: t("car.gallery.zoomOut"),
-      imperfection: t("car.gallery.imperfection"),
+    viewer: viewerWords(car, locale, t, totals),
+  };
+}
+
+/** The words the fullscreen viewer shows, for sets of as many photos as the totals say */
+export function viewerWords(car: PublicCarDTO, locale: AppLocale, t: Translate, totals: Iterable<number>): ViewerWords {
+  return {
+    title: carTitleIn(car, locale),
+    groups: {
+      exterior: t("enum.photo_group.exterior"),
+      interior: t("enum.photo_group.interior"),
+      engine: t("enum.photo_group.engine"),
+      imperfection: t("enum.photo_group.imperfection"),
     },
+    positions: Object.fromEntries(
+      [...new Set(totals)].map((total) => [
+        total,
+        Array.from({ length: total }, (_, place) => t("car.gallery.position", { n: place + 1, total })),
+      ]),
+    ),
+    close: t("common.close"),
+    previous: t("common.previous"),
+    next: t("common.next"),
+    zoomIn: t("car.gallery.zoomIn"),
+    zoomOut: t("car.gallery.zoomOut"),
+    imperfection: t("car.gallery.imperfection"),
   };
 }

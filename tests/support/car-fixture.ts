@@ -1,12 +1,13 @@
 import { eq, getTableColumns, inArray, sql } from "drizzle-orm";
-import { withScriptDatabase } from "../../scripts/database.ts";
+import { type ScriptTransaction, withScriptDatabase } from "../../scripts/database.ts";
 import { claimRefCode } from "../../src/features/dealer/domain/ref-code.ts";
-import { type BodyType, PANEL_IDS } from "../../src/lib/db/enums.ts";
+import { type BodyType, type MechState, PANEL_IDS, type PanelId, type PanelState } from "../../src/lib/db/enums.ts";
+import type { MechanicalItem } from "../../src/lib/db/public-dto.ts";
 import {
   car,
   carSlugHistory,
   dealer,
-  inspection,
+  inspection as inspectionRecord,
   inspectionPanel,
   make,
   media,
@@ -14,7 +15,7 @@ import {
   priceChange,
 } from "../../src/lib/db/schema.ts";
 import { carTitle } from "../../src/lib/format/car-title.ts";
-import { type FixturePhoto, storedPhoto } from "./fixture-photos.ts";
+import { type FixturePhoto, type StoredReport, storedPhoto, storedReport } from "./fixture-photos.ts";
 import { serverSetting } from "./server-env.ts";
 
 // The server's database, for the car page's journeys: the seed's cars as the public sees them, and
@@ -25,7 +26,8 @@ import { serverSetting } from "./server-env.ts";
 // server kept from that run is never the one a test reads. A copy carries its seed car's facts but
 // those, none of its inspection or other records, and only the photos a test gives it
 // (fixture-photos.ts), the first its cover unless the test names another. A photo with a note is
-// the close-up of a panel with that note, in an inspection the copy has for its close-ups alone.
+// the close-up of a panel with that note, touched up unless the test declares that panel, in the
+// inspection the test declares, or in one the copy has for its close-ups alone.
 //
 // A published or sold copy is in the inventory until it is removed, and a page that read the index
 // at that time would list it. The pages that read the index are built with the site, so none does
@@ -137,6 +139,30 @@ const DAY_MS = 86_400_000;
 /** A drop to the copy's price from an earlier one, made the days ago given (BR-05) */
 export type PriceDrop = { fromJod: number; daysAgo: number };
 
+/** A panel of a copy's inspection as the dealer declared it: its state, reading and note */
+export type CopyPanel = {
+  readonly state: PanelState;
+  readonly microns?: number;
+  readonly note?: Partial<Record<"ar" | "en", string>>;
+};
+
+/**
+ * A copy's inspection as its dealer declared it (FR-13): the panels named, each with its state, its
+ * reading and its note, the rest not inspected; the mechanical items' states, each not inspected
+ * unless named; the day and the test centre, each unstated unless given; and the official report,
+ * a PDF or a scan of the sheet, if any
+ */
+export type CopyInspection = {
+  readonly inspectedOn?: string;
+  readonly testCenterName?: string;
+  readonly panels?: Partial<Record<PanelId, CopyPanel>>;
+  readonly mechanical?: Partial<Record<MechanicalItem, MechState>>;
+  readonly report?: "pdf" | "image";
+};
+
+/** A copy's close-up: its photo's media row, and the note of the panel it shows */
+type Closeup = { readonly id: string; readonly note: Partial<Record<"ar" | "en", string>> };
+
 /** Facts a copy has in place of its seed car's: any column it takes from it */
 type CopyChanges = Partial<Omit<typeof car.$inferInsert, OwnColumn>>;
 
@@ -174,8 +200,9 @@ export class CarFixtures {
 
   /**
    * A copy of the seed car under a slug and a reference of its own: published or sold now, or
-   * archived, as a car the site showed and took down is, with the price drop, the changes and the
-   * photos given, in their order, and the cover at the place given (from 0). Its slug is returned.
+   * archived, as a car the site showed and took down is, with the price drop, the changes, the
+   * photos given, in their order, the cover at the place given (from 0) and the inspection given.
+   * Its slug is returned.
    */
   async copy(
     seedKey: string,
@@ -185,7 +212,14 @@ export class CarFixtures {
       changes = {},
       photos = [],
       cover = 0,
-    }: { drop?: PriceDrop; changes?: CopyChanges; photos?: readonly FixturePhoto[]; cover?: number } = {},
+      inspection,
+    }: {
+      drop?: PriceDrop;
+      changes?: CopyChanges;
+      photos?: readonly FixturePhoto[];
+      cover?: number;
+      inspection?: CopyInspection;
+    } = {},
   ): Promise<string> {
     // Each close-up is a panel's of its own (below), checked before a photo or a row is written
     if (photos.filter(({ note }) => note !== undefined).length > PANEL_IDS.length)
@@ -193,6 +227,7 @@ export class CarFixtures {
     const stored = await Promise.all(
       photos.map(async (photo, index) => ({ photo, file: await storedPhoto(photo, index + 1) })),
     );
+    const report = inspection?.report === undefined ? undefined : await storedReport(inspection.report);
     const made = await withScriptDatabase(this.#database(), (database) =>
       database.transaction(async (db) => {
         const [facts] = await db.select(COPIED).from(car).where(eq(car.seedKey, seedKey));
@@ -227,6 +262,7 @@ export class CarFixtures {
             changedAt: new Date(now.getTime() - drop.daysAgo * DAY_MS),
           });
         }
+        let closeups: Closeup[] = [];
         if (stored.length > 0) {
           const rows = await db
             .insert(media)
@@ -255,33 +291,13 @@ export class CarFixtures {
             .update(car)
             .set({ coverMediaId: rows[cover]?.id ?? null })
             .where(eq(car.id, row.id));
-          const closeups = rows.flatMap(({ id }, index) => {
+          closeups = rows.flatMap(({ id }, index) => {
             const note = stored[index]?.photo.note;
             return note === undefined ? [] : [{ id, note }];
           });
-          if (closeups.length > 0) {
-            const [report] = await db.insert(inspection).values({ carId: row.id }).returning({ id: inspection.id });
-            if (report === undefined) throw new Error("The copy's inspection wasn't added");
-            // The panels in their order, each with the close-up at its place, as far as they go
-            await db.insert(inspectionPanel).values(
-              PANEL_IDS.flatMap((panelId, index) => {
-                const closeup = closeups[index];
-                if (closeup === undefined) return [];
-                const { id, note } = closeup;
-                return [
-                  {
-                    inspectionId: report.id,
-                    panelId,
-                    state: "touch_up" as const,
-                    noteAr: note.ar ?? null,
-                    noteEn: note.en ?? null,
-                    closeupMediaId: id,
-                  },
-                ];
-              }),
-            );
-          }
         }
+        if (inspection !== undefined || closeups.length > 0)
+          await addInspection(db, { carId: row.id, dealerId: facts.dealerId }, { inspection, closeups, report });
         return row;
       }),
     );
@@ -303,4 +319,82 @@ export class CarFixtures {
     this.#cars.length = 0;
     this.#earlierSlugs.length = 0;
   }
+}
+
+/**
+ * A copy's inspection, the one the test declares or one for its close-ups alone, with its official
+ * report's file. The close-ups' panels come first, in their order, each touched up with its note,
+ * as far as they go; then the panels declared, each keeping its close-up, and the close-up's note
+ * where it declares none.
+ */
+async function addInspection(
+  db: ScriptTransaction,
+  { carId, dealerId }: { carId: string; dealerId: string },
+  {
+    inspection,
+    closeups,
+    report,
+  }: { inspection: CopyInspection | undefined; closeups: readonly Closeup[]; report: StoredReport | undefined },
+): Promise<void> {
+  const [reportFile] =
+    report === undefined
+      ? []
+      : await db
+          .insert(media)
+          .values({
+            dealerId,
+            carId,
+            kind: "inspection_report",
+            width: report.width,
+            height: report.height,
+            variants: { src: report.src },
+            mime: report.mime,
+            bytes: report.bytes,
+            storagePrefix: "fixtures/photos/",
+            status: "ready",
+            clientUploadId: crypto.randomUUID(),
+          })
+          .returning({ id: media.id });
+  const { mechanical = {} } = inspection ?? {};
+  const [record] = await db
+    .insert(inspectionRecord)
+    .values({
+      carId,
+      inspectedOn: inspection?.inspectedOn ?? null,
+      testCenterName: inspection?.testCenterName ?? null,
+      reportMediaId: reportFile?.id ?? null,
+      chassisState: mechanical.chassis ?? "unknown",
+      engineState: mechanical.engine ?? "unknown",
+      gearboxState: mechanical.gearbox ?? "unknown",
+    })
+    .returning({ id: inspectionRecord.id });
+  if (record === undefined) throw new Error("The copy's inspection wasn't added");
+  const panels = new Map<PanelId, typeof inspectionPanel.$inferInsert>();
+  for (const [index, { id, note }] of closeups.entries()) {
+    const panelId = PANEL_IDS[index];
+    if (panelId === undefined) break;
+    panels.set(panelId, {
+      inspectionId: record.id,
+      panelId,
+      state: "touch_up",
+      noteAr: note.ar ?? null,
+      noteEn: note.en ?? null,
+      closeupMediaId: id,
+    });
+  }
+  for (const panelId of PANEL_IDS) {
+    const declared = inspection?.panels?.[panelId];
+    if (declared === undefined) continue;
+    const closeup = panels.get(panelId);
+    panels.set(panelId, {
+      closeupMediaId: closeup?.closeupMediaId ?? null,
+      inspectionId: record.id,
+      panelId,
+      state: declared.state,
+      microns: declared.microns ?? null,
+      noteAr: declared.note?.ar ?? closeup?.noteAr ?? null,
+      noteEn: declared.note?.en ?? closeup?.noteEn ?? null,
+    });
+  }
+  if (panels.size > 0) await db.insert(inspectionPanel).values([...panels.values()]);
 }

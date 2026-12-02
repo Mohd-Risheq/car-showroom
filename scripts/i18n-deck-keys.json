@@ -508,6 +508,7 @@
     "inspection.counts",
     "inspection.declared",
     "inspection.diagram",
+    "inspection.diagramUnit",
     "inspection.item.chassis",
     "inspection.item.engine",
     "inspection.item.gearbox",

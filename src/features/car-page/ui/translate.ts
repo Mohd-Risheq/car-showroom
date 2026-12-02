@@ -1,6 +1,7 @@
-import type { PhotoGroup, SohSource } from "@/lib/db/enums";
+import type { ItemWord, SummaryKey } from "@/features/inspection/domain/summary";
+import type { MechState, PanelId, PanelState, PhotoGroup, SohSource } from "@/lib/db/enums";
 import type { FEATURE_GROUPS } from "@/lib/db/feature-keys";
-import type { MileageBand } from "@/lib/db/public-dto";
+import type { MicronBand, MileageBand } from "@/lib/db/public-dto";
 import type { FactCopy, FactLabel } from "../domain/facts";
 
 // The car page's copy (DESIGN §9.2's car deck, the fields and values its facts name, and the errors
@@ -22,7 +23,20 @@ export type CarPageKey =
   | `car.gallery.${"alt" | "altImperfection" | "imperfection" | "more" | "fullscreen" | "position" | "zoomIn" | "zoomOut"}`
   | `enum.photo_group.${PhotoGroup}`
   | "car.sectionError"
-  | `evidence.${"title" | "closeups"}`
+  | `evidence.${"title" | "closeups" | "inspection" | "none" | "item.inspection"}`
+  | `inspection.${"title" | "diagram" | "declared" | "testCentre" | "advisory" | "viewReport"}`
+  | `inspection.${"reportUnavailable" | "notPublished" | "counts" | "unknownCount" | "notDeclared"}`
+  | `inspection.${"panelLabel" | "panels" | "mechanical" | "diagramUnit"}`
+  | `inspection.table.${"panel" | "state" | "microns" | "note" | "photo" | "item"}`
+  | `inspection.side.${"left" | "right"}`
+  | `inspection.band.${MicronBand}`
+  | `inspection.item.${ItemWord}`
+  | SummaryKey
+  | `card.${"inspected" | "partial"}`
+  | "home.seeInspection"
+  | `enum.panel_id.${PanelId}`
+  | `enum.panel_state.${PanelState}`
+  | `enum.mech_state.${MechState}`
   | `common.${"close" | "previous" | "next"}`
   | "errors.code.internal";
 

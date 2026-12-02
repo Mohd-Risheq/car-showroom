@@ -1,6 +1,6 @@
+import { type KeyPress, nextSide } from "@/lib/arrow-keys";
 import { FLICK_SPEED, projection } from "@/lib/motion/drag-release";
 import { type Spring, SPRINGS } from "@/lib/motion-tokens";
-import { type KeyPress, nextSide } from "./gallery";
 
 // The fullscreen viewer's geometry (FR-10, DESIGN §7.2.4): the photos it holds, the one in view and
 // the one each side of it; a photo fitted whole to the screen, as a portrait one letterboxes; zoom

@@ -315,7 +315,8 @@ for (const locale of LOCALES) {
     await page.keyboard.press("Escape");
     await expect(viewer(page)).toBeHidden();
     await expect(opener).toBeFocused();
-    expect(await held(page)).toBe(0);
+    // Base UI lets go of the page's scroll a moment after it gives the focus back
+    await expect.poll(() => held(page)).toBe(0);
 
     await opener.click();
     // It opens at the photo pressed again, not where it was left
@@ -323,7 +324,7 @@ for (const locale of LOCALES) {
     await control(page, locale, "close").click();
     await expect(viewer(page)).toBeHidden();
     await expect(opener).toBeFocused();
-    expect(await held(page)).toBe(0);
+    await expect.poll(() => held(page)).toBe(0);
   });
 }
 

@@ -26,6 +26,11 @@ export const CLIENT_ERROR_CODES = [
   // A car page section's island that failed in the browser (near-viewport.tsx): each section's task
   // adds its section's code. The section lab's (/[locale]/dev/sections) never runs on a deployment.
   "SECTION_LAB",
+  // The inspection report's island: the diagram's keys, its popovers' placing and its close-ups
+  "INSPECTION",
+  // The official report's image whose file didn't load in the fullscreen viewer (FR-13,
+  // inspection-enhance.tsx)
+  "REPORT",
 ] as const;
 
 export type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[number];

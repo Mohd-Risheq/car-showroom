@@ -21,9 +21,10 @@ import { MagnifyingGlassMinusIcon } from "@/components/ui/icons/magnifying-glass
 import { MagnifyingGlassPlusIcon } from "@/components/ui/icons/magnifying-glass-plus";
 import { XIcon } from "@/components/ui/icons/x";
 import { Photo } from "@/components/ui/photo";
+import { nextSide, stepFromKey, stepTo } from "@/lib/arrow-keys";
 import { cn } from "@/lib/class-names";
 import { directionOf } from "@/lib/i18n/locales";
-import { nextSide, photosBeside, stepFromKey, stepTo } from "../domain/gallery";
+import { photosBeside } from "../domain/gallery";
 import type { Stage } from "../domain/stage-gesture";
 import type { SwipeEnd } from "../domain/swipe-gesture";
 import {

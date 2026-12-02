@@ -13,7 +13,7 @@ const mergeClasses = extendTailwindMerge<"type-step" | "figures">({
       aspect: ["card", "hero"],
       blur: [],
       breakpoint: ["sm", "md", "lg", "xl"],
-      container: ["content", "measure", "table", "table-head"],
+      container: ["content", "measure", "table", "table-head", "table-narrow"],
       "drop-shadow": [],
       ease: ["out", "in-out", "drawer"],
       font: ["sans", "lead", "head", "subhead", "display", "figures", "mono"],
