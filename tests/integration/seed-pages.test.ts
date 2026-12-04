@@ -19,6 +19,7 @@ import { ROOT } from "../../scripts/checks/files.ts";
 import type { SeedFiles } from "../../scripts/checks/seed-files.ts";
 import { seedRows } from "../../scripts/checks/seed-rows.ts";
 import { loadSeed } from "../../scripts/seed-loader.ts";
+import { controlsFor } from "../support/car-contact.ts";
 import { CATALOGS } from "../support/catalogs.ts";
 import { pageCopy } from "../support/page-copy.ts";
 import { introOf, rowOf } from "../support/report-markup.ts";
@@ -130,7 +131,8 @@ it("gives each car the seed shows its inspection report, whole and as declared, 
     }
     for (const locale of ["ar", "en"] as const) {
       const copy = pageCopy(locale);
-      const html = renderToStaticMarkup(createElement(InspectionReport, { car: result.car, ...copy }));
+      const controls = controlsFor(result.car, locale);
+      const html = renderToStaticMarkup(createElement(InspectionReport, { car: result.car, controls, ...copy }));
       const { label, summary } = introOf(html);
       expect(label, `${car.seedKey} in ${locale}`).toBe(labelFor(stated, locale));
       expect(summary === undefined, `${car.seedKey} in ${locale}`).toBe(inspection.filled === 0);

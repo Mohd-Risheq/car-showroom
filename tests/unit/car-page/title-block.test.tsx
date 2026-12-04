@@ -2,13 +2,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { carTitleIn } from "@/features/car-page/domain/title";
 import { TitleBlock } from "@/features/car-page/ui/title-block";
+import { whatsappHref } from "@/features/contact/domain/links";
 import type { PublicCarDTO } from "@/lib/db/public-dto";
 import type { AppLocale } from "@/lib/i18n/locales";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
+import { type ContactChanges, contactPartsFor, controlsFor, TEST_WHATSAPP } from "../../support/car-contact";
 import { CATALOGS } from "../../support/catalogs";
 import { NO_BREAK_SPACE } from "../../support/marks";
-import { element, textOf } from "../../support/markup";
+import { controlsIn, decoded, element, partOf, textOf } from "../../support/markup";
 import { pageCopy, wordsBefore } from "../../support/page-copy";
 import { publicCar } from "../../support/public-car";
 
@@ -18,9 +20,15 @@ import { publicCar } from "../../support/public-car";
 
 const URL = "https://showroom.example/en/cars/2019-toyota-land-cruiser-gxr-mu-3hk8";
 
-function render(car: PublicCarDTO, locale: AppLocale = "en") {
-  return renderToStaticMarkup(<TitleBlock car={car} url={URL} {...pageCopy(locale)} />);
+function render(car: PublicCarDTO, locale: AppLocale = "en", changes: ContactChanges = {}) {
+  return renderToStaticMarkup(
+    <TitleBlock car={car} url={URL} controls={controlsFor(car, locale, changes)} {...pageCopy(locale)} />,
+  );
 }
+
+/** The actions' row, which the More ways popover hangs beside */
+const actionsOf = (html: string) =>
+  partOf(html, /<div data-contact-anchor="true" class="[^"]*">([\s\S]*)<\/div><\/div>$/, "actions");
 
 describe("the title", () => {
   it("is the car's title, read whole, with the model name at the display step", () => {
@@ -61,8 +69,7 @@ describe("the reference", () => {
 
 describe("the price", () => {
   it("is the car's price, its figures in Martian Mono at the subhead step and its unit muted at the body step (DESIGN §7.2.3)", () => {
-    const line =
-      '<p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 type-subhead"><span class="whitespace-nowrap">';
+    const line = '<p class="flex flex-wrap items-baseline gap-x-3 gap-y-1 type-subhead"><span class="quantity">';
     expect(render(publicCar())).toContain(
       `${line}<bdi dir="ltr" class="figures">48,500</bdi>${NO_BREAK_SPACE}<span aria-hidden="true" class="text-muted type-body">JOD</span>`,
     );
@@ -106,7 +113,7 @@ describe("the price", () => {
     // One line through the figures alone, in their face: a strike of the whole price crossed figures
     // and a unit of two sizes, which Chromium drew in three pieces at three heights (D-049)
     expect(render(publicCar({ status: "sold" }))).toContain(
-      '<s class="text-muted no-underline"><span class="whitespace-nowrap">' +
+      '<s class="text-muted no-underline"><span class="quantity">' +
         '<bdi dir="ltr" class="figures line-through decoration-from-font">',
     );
     for (const status of ["published", "reserved"] as const)
@@ -166,9 +173,91 @@ describe("a sold car's way on", () => {
   });
 });
 
+describe("the contact", () => {
+  it("leads with Push to Start at 52 px from 1024 px, which opens WhatsApp with the car's message (FR-25.1)", () => {
+    for (const locale of ["ar", "en"] as const) {
+      const car = publicCar();
+      const [pushToStart] = controlsIn(actionsOf(render(car, locale)));
+      expect(pushToStart, locale).toStrictEqual({
+        tag: "a",
+        attributes: {
+          href: whatsappHref(TEST_WHATSAPP, contactPartsFor(car, locale).sheet?.message ?? ""),
+          rel: "noreferrer",
+          "data-contact-event": "contact_whatsapp",
+          "data-push-to-start": "",
+          // The action bar holds it below 1024 px
+          class: "pts pts-lg hidden lg:inline-flex",
+        },
+        text: CATALOGS[locale].contact.cta,
+      });
+    }
+  });
+
+  it("offers More ways beside it, a button that opens a dialog and says whether it is open (FR-25.3)", () => {
+    for (const locale of ["ar", "en"] as const) {
+      const [, more] = controlsIn(actionsOf(render(publicCar(), locale)));
+      expect(more?.text, locale).toBe(CATALOGS[locale].contact.more);
+      expect(more?.attributes, locale).toMatchObject({
+        type: "button",
+        "data-contact-open": "more",
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+      });
+      // Pressed while its popover is open; its end margin makes up Share's hang beside it, below
+      // 1024 px and in an actions' row narrower than --container-actions, where Share follows it on
+      // its line; and hidden without script, as only the shell's host opens it
+      expect(more?.attributes.class?.split(" "), locale).toEqual(
+        expect.arrayContaining([
+          "aria-expanded:border-ink",
+          "aria-expanded:bg-surface-3",
+          "me-5",
+          "lg:@min-actions/actions:me-0",
+          "noscript:hidden",
+        ]),
+      );
+    }
+  });
+
+  it("opens the preview in a demo, from Push to Start too, with no number on the page (BR-14)", () => {
+    const html = render(publicCar(), "en", { demo: true });
+    const [pushToStart, more] = controlsIn(actionsOf(html));
+    expect(pushToStart?.attributes).toMatchObject({ type: "button", "data-contact-open": "message" });
+    expect(more?.attributes).toMatchObject({ "data-contact-open": "more" });
+    expect(html).not.toContain(TEST_WHATSAPP.slice(1));
+  });
+
+  it("offers no More ways where Push to Start calls or leads to the Visit page (FR-25.6)", () => {
+    const noWhatsapp = controlsIn(actionsOf(render(publicCar(), "en", { settings: { whatsappE164: null } })));
+    expect(noWhatsapp.map(({ text }) => text)).toStrictEqual([en.contact.call, en.car.share]);
+    const settings = { whatsappE164: null, phoneE164: null };
+    const noNumber = controlsIn(actionsOf(render(publicCar(), "en", { settings })));
+    expect(noNumber.map(({ text }) => text)).toStrictEqual([en.visit.title, en.car.share]);
+  });
+
+  it("offers a sold car's way on to similar cars in Push to Start's place, and no More ways (FR-09.9)", () => {
+    const actions = controlsIn(actionsOf(render(publicCar({ status: "sold" }))));
+    expect(actions.map(({ text }) => text)).toStrictEqual([en.car.share]);
+  });
+});
+
 describe("Share", () => {
-  it("is a button named Share in the page's language", () => {
-    expect(textOf(element(render(publicCar()), "button"))).toBe(en.car.share);
-    expect(textOf(element(render(publicCar(), "ar"), "button"))).toBe(ar.car.share);
+  it("is a button named Share in the page's language, after the contact", () => {
+    for (const locale of ["ar", "en"] as const) {
+      const share = controlsIn(actionsOf(render(publicCar(), locale))).at(-1);
+      expect(share?.tag, locale).toBe("button");
+      expect(share?.text, locale).toBe(CATALOGS[locale].car.share);
+    }
+  });
+
+  it("takes a line of its own from 1024 px in an actions' row 30rem wide, or without script, beside More ways in a narrower one and below 1024 px, and its own line where there is none, hanging wherever it starts its line", () => {
+    // The actions' row, a container from 1024 px, whose width says whether More ways fits beside
+    // Push to Start
+    const row = partOf(render(publicCar()), /<div data-contact-anchor="true" class="([^"]*)">/, "the actions' row");
+    expect(row.split(" ")).toContain("lg:@container/actions");
+    const wrapper = (html: string) => decoded(partOf(actionsOf(html), /<div class="([^"]*)"><button/, "Share's line"));
+    expect(wrapper(render(publicCar()))).toBe(
+      "contents lg:@min-actions/actions:flex lg:@min-actions/actions:basis-full noscript:lg:flex noscript:lg:basis-full [&>button]:-ms-3 [&>button]:ps-3",
+    );
+    expect(wrapper(render(publicCar({ status: "sold" })))).toBe("flex basis-full [&>button]:-ms-3 [&>button]:ps-3");
   });
 });

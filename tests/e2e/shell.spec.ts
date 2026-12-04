@@ -4,16 +4,24 @@ import { directionOf, otherLocale } from "../../src/lib/i18n/locales.ts";
 import { seriousA11yIssues } from "../support/axe.ts";
 import { CATALOGS, formatted } from "../support/catalogs.ts";
 import { hydrated, offerShown, QUIET, tabKey } from "../support/e2e-page.ts";
-import { atEachSize, atEachWidth, iconSizes, REFLOW_WIDTHS, sideways } from "../support/layout.ts";
+import {
+  atEachSize,
+  atEachWidth,
+  iconSizes,
+  REFLOW_WIDTHS,
+  sideways,
+  STICKY_BUDGET,
+  stickyCover,
+} from "../support/layout.ts";
 import { expectProblems, watchProblems } from "../support/page-problems.ts";
 import { computed, emulateContrast } from "../support/specimen.ts";
 
 // FR-02's public shell in the browser (DESIGN §7.1.1, §8.4): the skip link (TC-02-1), the demo
 // banner (FR-02.3, TC-02-3), the phone menu (FR-02.7, TC-02-4), the header's wordmark, compaction and
 // short screens, a navigation's focus move and scroll (FR-02.4 to FR-02.6), the offline toast, a car
-// page's action bar (FR-02.2, TC-02-2), tried on the shell lab, /[locale]/dev/shell, until T-23
-// checks TC-02-2 on the car page, the English offer with the shell's header (FR-01.2a), and the
-// segment error of a page that fails (SRS §13.3).
+// page's action bar (FR-02.2, TC-02-2), tried on the shell lab, /[locale]/dev/shell, as the shell
+// holds it (contact.spec.ts checks TC-02-2 on the car page itself), the English offer with the
+// shell's header (FR-01.2a), and the segment error of a page that fails (SRS §13.3).
 
 const LOCALES = ["ar", "en"] as const;
 
@@ -24,8 +32,6 @@ const MENU_BELOW = 768;
 const BAR_BELOW = 1024;
 /** From this width the header's search shows its words beside its icon (DESIGN §7.1.1) */
 const SEARCH_WORDS_FROM = 1024;
-/** DESIGN §8.4: all sticky chrome together covers at most a quarter of the screen's height */
-const STICKY_BUDGET = 0.25;
 /** Q-12: the demo's number as the footer shows it (footer-contacts.ts) */
 const DEMO_NUMBER = "+962 7X XXX XXXX";
 /** The mark in session storage that makes the lab's failing page fail (dev/shell/failing) */
@@ -138,20 +144,6 @@ async function bottomOf(element: Locator): Promise<number> {
 async function placeUnder(element: Locator, line: number) {
   const top = await element.evaluate((node) => node.getBoundingClientRect().top + window.scrollY);
   await element.page().evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), top - line - 8);
-}
-
-/** How much of the screen's height the header and the English offer cover together */
-function chromeCover(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const inView = (element: Element | null) => {
-      if (element === null) return 0;
-      const box = element.getBoundingClientRect();
-      return Math.max(0, Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0));
-    };
-    return (
-      inView(document.querySelector("[data-site-header]")) + inView(document.querySelector("[data-locale-prompt]"))
-    );
-  });
 }
 
 /** Follows the lab's link to section 9, and expects the section's heading at the very top of the screen */
@@ -1190,7 +1182,7 @@ test.describe("the English offer with the shell's header, for a browser whose fi
       await offerShown(page);
       await page.evaluate(() => window.scrollTo({ top: 200, behavior: "instant" }));
       await expect.poll(() => scrollTop(page)).toBe(200);
-      expect(await chromeCover(page)).toBeLessThanOrEqual(size.height * STICKY_BUDGET);
+      expect(await stickyCover(page)).toBeLessThanOrEqual(size.height * STICKY_BUDGET);
       expect(await scrollPaddingTop(page)).toBe("0px");
       await offer(page).getByRole("button", { name: CATALOGS.ar.locale.prompt.stay }).click();
       await expect(offer(page)).toBeHidden();

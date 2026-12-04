@@ -4,6 +4,7 @@ import type { PublicCarDTO } from "@/lib/db/public-dto";
 import type { UnitNames } from "@/lib/format/units";
 import { hasText } from "@/lib/i18n/bilingual";
 import type { AppLocale } from "@/lib/i18n/locales";
+import type { CarControls } from "../server/contact-parts";
 import { CarDescription } from "./description";
 import { CarFeatures } from "./features";
 import { InspectionReport, inspectionDeclared } from "./inspection-report";
@@ -22,8 +23,15 @@ import type { CarPageKey, Translate } from "./translate";
 /** The inspection section's anchor, which the teaser, the evidence strip and the home page link to */
 export const INSPECTION_ID = "inspection";
 
-/** What a section renders from: the car, and the page's language, unit names and copy */
-export type SectionProps = { car: PublicCarDTO; locale: AppLocale; names: UnitNames; t: Translate };
+/** What a section renders from: the car, its contact controls, and the page's language, unit names and copy */
+export type SectionProps = {
+  car: PublicCarDTO;
+  /** The car's contact controls (FR-25), as FR-13.6's question */
+  controls: CarControls;
+  locale: AppLocale;
+  names: UnitNames;
+  t: Translate;
+};
 
 type CarSection = {
   /** The section's anchor */

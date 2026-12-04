@@ -9,7 +9,9 @@ import { CarPageView } from "@/features/car-page/ui/car-page-view";
 import { isCarSlug } from "@/features/dealer/domain/slug";
 import { getInventoryIndex } from "@/features/inventory/server/inventory-index";
 import { getDealerId } from "@/features/settings/server/dealer-id";
-import type { CarPageResult, PublicCardDTO } from "@/lib/db/public-dto";
+import { getSettings } from "@/features/settings/server/public-settings";
+import type { CarPageResult, PublicCardDTO, PublicSettingsDTO } from "@/lib/db/public-dto";
+import { isDemoMode } from "@/lib/deployment";
 import { isolateScripts } from "@/lib/i18n/bidi";
 import { INTL_LOCALE } from "@/lib/i18n/intl-locale";
 import type { AppLocale } from "@/lib/i18n/locales";
@@ -35,6 +37,8 @@ vi.mock("next-intl/server", () => ({ getTranslations: vi.fn() }));
 vi.mock("@/features/car-page/server/car-page", () => ({ carPageFor: vi.fn() }));
 vi.mock("@/features/inventory/server/inventory-index", () => ({ getInventoryIndex: vi.fn() }));
 vi.mock("@/features/settings/server/dealer-id", () => ({ getDealerId: vi.fn() }));
+vi.mock("@/features/settings/server/public-settings", () => ({ getSettings: vi.fn() }));
+vi.mock("@/lib/deployment", () => ({ isDemoMode: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getAppLocale: vi.fn() }));
 
 const DEALER = "01923456-7890-7abc-8def-0000000000d1";
@@ -158,6 +162,21 @@ describe("the car's page", () => {
       props: { url: "https://showroom.example/ar/cars/2019-toyota-land-cruiser-gxr-mu-3hk8" },
     });
   });
+
+  it.each([true, false])(
+    "hands its view the dealer's settings and whether the site is a demo (%s), which its contact reads (FR-25, BR-14)",
+    async (demo) => {
+      vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://showroom.example");
+      const settings = { whatsappE164: "+962700000001" } as PublicSettingsDTO;
+      vi.mocked(carPageFor).mockResolvedValue({ kind: "car", car: publicCar() });
+      vi.mocked(getSettings).mockResolvedValue(settings);
+      vi.mocked(isDemoMode).mockReturnValue(demo);
+      const page = await CarPage(props("2019-toyota-land-cruiser-gxr-mu-3hk8"));
+      const [view] = Children.toArray((page as ReactElement<{ children: ReactNode }>).props.children);
+      expect(view).toMatchObject({ type: CarPageView, props: { settings, demo } });
+      expect(getSettings).toHaveBeenCalledWith(DEALER);
+    },
+  );
 });
 
 describe("an earlier slug", () => {

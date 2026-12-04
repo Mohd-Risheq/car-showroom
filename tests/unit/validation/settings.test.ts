@@ -144,7 +144,15 @@ describe("the contact section", () => {
     for (const edge of ["+12345678", "+123456789012345"]) {
       expect(parsed("contact", { ...CONTACT, phoneE164: edge }), edge).toMatchObject({ phoneE164: edge });
     }
-    for (const wrong of ["+1234567", "+0962790000000", "0790000000", "+9627900000001234", "+962 79O 000 000"]) {
+    // Too few digits or too many, a 0 first, no +, a letter, or anything before the +, as a link's tel:
+    for (const wrong of [
+      "+1234567",
+      "+0962790000000",
+      "0790000000",
+      "+9627900000001234",
+      "+962 79O 000 000",
+      "tel:+962790000000",
+    ]) {
       expect(issues("contact", { ...CONTACT, phoneE164: wrong }), wrong).toStrictEqual({
         phoneE164: [{ key: "validation.phone" }],
       });

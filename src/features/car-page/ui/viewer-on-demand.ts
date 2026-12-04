@@ -1,6 +1,6 @@
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type Input, inputOfClick } from "@/components/ui/dialog-input";
+import { type Click, type Input, inputOfClick } from "@/components/ui/dialog-input";
 import { onDemand } from "@/lib/on-demand";
 import type { PhotoViewerProps } from "./photo-viewer";
 
@@ -36,7 +36,7 @@ export function useViewerOnDemand() {
 
   /** Opens the viewer for the click, once its code is in */
   const show = useCallback(
-    (click: { readonly detail: number }) => {
+    (click: Click) => {
       setOpenedBy(inputOfClick(click));
       if (Viewer !== null) {
         setOpen(true);

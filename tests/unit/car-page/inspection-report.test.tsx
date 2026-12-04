@@ -1,14 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { CarControls } from "@/features/car-page/server/contact-parts";
 import { InspectionReport } from "@/features/car-page/ui/inspection-report";
 import { InspectionTeaser } from "@/features/car-page/ui/inspection-teaser";
+import { whatsappHref } from "@/features/contact/domain/links";
 import { LANDING_ORDER } from "@/features/inspection/domain/landing";
 import { PANEL_IDS, type PanelId } from "@/lib/db/enums";
 import type { PublicCarDTO, PublicInspection, PublicPanel, PublicPhoto } from "@/lib/db/public-dto";
 import type { AppLocale } from "@/lib/i18n/locales";
+import { contactPartsFor, controlsFor, TEST_WHATSAPP } from "../../support/car-contact";
 import { CATALOGS } from "../../support/catalogs";
 import { LEFT_TO_RIGHT_ISOLATE, NO_BREAK_SPACE, POP_DIRECTIONAL_ISOLATE } from "../../support/marks";
-import { element, partOf, textOf } from "../../support/markup";
+import { controlsIn, element, partOf, textOf } from "../../support/markup";
 import { pageCopy, translator } from "../../support/page-copy";
 import { publicCar, publicInspection, publicPanel } from "../../support/public-car";
 import { introOf } from "../../support/report-markup";
@@ -19,8 +22,8 @@ import { introOf } from "../../support/report-markup";
 // advisory. A car without an inspection says it isn't published yet. The stage's teaser says the
 // summary near the top of the page and links to the section.
 
-function render(car: PublicCarDTO, locale: AppLocale = "en") {
-  return renderToStaticMarkup(<InspectionReport car={car} {...pageCopy(locale)} />);
+function render(car: PublicCarDTO, locale: AppLocale = "en", controls: CarControls = controlsFor(car, locale)) {
+  return renderToStaticMarkup(<InspectionReport car={car} controls={controls} {...pageCopy(locale)} />);
 }
 
 /** A car whose inspection has every panel original but the ones changed, with the other changes */
@@ -73,9 +76,55 @@ function tableOf(html: string, caption: string) {
 }
 
 describe("the inspection report", () => {
-  it("says a car's inspection isn't published yet when it has none (FR-13.6)", () => {
-    expect(render(publicCar())).toBe('<p class="type-body text-muted">Inspection not published yet</p>');
-    expect(render(publicCar(), "ar")).toBe('<p class="type-body text-muted">لم يُنشر الفحص بعد</p>');
+  it("says a car's inspection isn't published yet when it has none, in a dashed box (FR-13.6)", () => {
+    for (const locale of ["ar", "en"] as const) {
+      const html = render(publicCar(), locale);
+      expect(html, locale).toMatch(/^<div class="[^"]*\bborder-dashed\b[^"]*\bborder-line\b[^"]*">/);
+      expect(html, locale).toMatch(
+        new RegExp(
+          '<p class="flex items-center gap-3 type-body text-muted"><svg [^>]*aria-hidden="true" class="size-icon-lg shrink-0">' +
+            `[\\s\\S]*?</svg>${CATALOGS[locale].inspection.notPublished}</p>`,
+        ),
+      );
+    }
+  });
+
+  it("asks the dealer for it with the car's question on WhatsApp, where the car's contact leads there (FR-13.6)", () => {
+    for (const locale of ["ar", "en"] as const) {
+      const car = publicCar();
+      const asked = contactPartsFor(car, locale).sheet?.questions.find(({ question }) => question === "inspection");
+      expect(controlsIn(render(car, locale)), locale).toStrictEqual([
+        {
+          tag: "a",
+          attributes: {
+            href: whatsappHref(TEST_WHATSAPP, asked?.message ?? ""),
+            rel: "noreferrer",
+            "data-contact-event": "contact_whatsapp",
+            class: expect.stringContaining("whitespace-normal") as string,
+          },
+          text: CATALOGS[locale].contact.q.inspection,
+        },
+      ]);
+    }
+  });
+
+  it("shows the question's preview in a demo, with no number on the page (BR-14)", () => {
+    const html = render(publicCar(), "en", controlsFor(publicCar(), "en", { demo: true }));
+    expect(controlsIn(html)).toMatchObject([
+      {
+        tag: "button",
+        attributes: { "data-contact-open": "question:inspection", "data-contact-event": "contact_whatsapp" },
+        text: CATALOGS.en.contact.q.inspection,
+      },
+    ]);
+    expect(html).not.toContain(TEST_WHATSAPP.slice(1));
+  });
+
+  it("asks nothing where the car's contact doesn't lead to WhatsApp, or the car is sold (FR-13.6, FR-09.9)", () => {
+    const noWhatsapp = controlsFor(publicCar(), "en", { settings: { whatsappE164: null } });
+    expect(controlsIn(render(publicCar(), "en", noWhatsapp))).toStrictEqual([]);
+    expect(controlsIn(render(publicCar({ status: "sold" })))).toStrictEqual([]);
+    expect(render(publicCar({ status: "sold" }))).toContain(CATALOGS.en.inspection.notPublished);
   });
 
   it("opens with its label and BR-09's summary, which needs no prefix beside the label (FR-13.3, FR-13.5)", () => {

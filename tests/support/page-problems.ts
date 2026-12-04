@@ -33,6 +33,13 @@ const NOT_FOUND_REPORT = "Failed to load resource: the server responded with a s
  */
 const ERROR_UNWORDED = /^(?:Error|JSHandle@object)$/;
 
+/**
+ * WebKit's report of a link's prefetch that a page load cut short: an error it throws in the page
+ * being left, naming the request (`?_rsc=`) and wording it as a failed access control check. It says
+ * nothing of either page, so a journey that loads a page more than once ignores it.
+ */
+export const PREFETCH_CUT_SHORT = /\?_rsc=\S+ due to access control checks\.$/;
+
 /** The reads of errors logged whole still under way, by page */
 const reading = new WeakMap<Page, Promise<void>[]>();
 

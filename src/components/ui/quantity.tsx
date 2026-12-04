@@ -2,7 +2,8 @@ import { cn } from "@/lib/class-names";
 import { formatAmount, isSpoken, NO_BREAK_SPACE, type Unit, type UnitNames } from "@/lib/format/units";
 
 // DESIGN §9.4 and §9.5: a number and its unit. The number sits in a left-to-right isolate, so a
-// minus or a decimal point never moves in Arabic, and a no-break space keeps the unit on its line.
+// minus or a decimal point never moves in Arabic, and a no-break space keeps the unit on its line,
+// which the quantity class keeps whole whatever type step either is given (globals.css).
 // A short unit that screen readers read badly, د.أ or كم, is hidden from them and followed by its
 // spoken name, which only they get; what sighted users see doesn't change. formatQuantity writes
 // the same as text, where markup can't go.
@@ -31,7 +32,7 @@ export function Quantity({
   unitClassName,
 }: QuantityProps) {
   return (
-    <span className={cn("whitespace-nowrap", className)}>
+    <span className={cn("quantity", className)}>
       <bdi dir="ltr" className={cn(figures && "figures", amountClassName) || undefined}>
         {formatAmount(value, unit, names.locale)}
       </bdi>

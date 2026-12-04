@@ -1,18 +1,31 @@
 import { expect, type Page, test } from "@playwright/test";
 import { CarFixtures, seedCar } from "../support/car-fixture.ts";
 import { CATALOGS } from "../support/catalogs.ts";
-import { copyOnShare, hydrated, privacyLink, QUIET, watchBeacons } from "../support/e2e-page.ts";
+import { overlay, pushToStart } from "../support/contact.ts";
+import {
+  copyOnShare,
+  DESKTOP_FROM,
+  hydrated,
+  OPEN_HOURS,
+  privacyLink,
+  QUIET,
+  watchBeacons,
+} from "../support/e2e-page.ts";
 import { expectProblems, watchProblems } from "../support/page-problems.ts";
+import { startingWith } from "../support/patterns.ts";
 
 // FR-47's client in the browser. On the shell lab's failing page, whose segment error reports itself
 // (NFR-OBS-02): with Global Privacy Control on, the page sends no beacon (FR-47.3, TC-47-3); with it
 // off, the error goes to API-03 as one beacon of text/plain JSON, which answers 204 and sets no
 // cookie (FR-47). A dev path names its page by the catch-all's template. On a car's page (FR-09): its
-// view once in each page view, again after a link away and back, its shares each time, nothing with
-// Global Privacy Control on, and no view from the 404 of a car the site showed. On the analytics
-// lab's two pages, which stand in for two cars' pages with the signature feature and the contact a
-// car's page doesn't have yet: a page view's events across navigations (FR-47.6), nothing at all with
-// Global Privacy Control on, and an error nothing catches, counted once.
+// view once in each page view, again after a link away and back, its shares and its contacts each
+// time, Push to Start's preview standing in for WhatsApp in a demo (FR-25.7, D-053), and More ways'
+// Call, questions and viewing request each as it goes, though no view's opening and no press that
+// closes the preview, nothing with Global Privacy Control on, and no view from the 404 of a car the
+// site showed. On the analytics lab's two pages, which stand in for two cars' pages with the
+// signature feature a car's page doesn't have yet: a page view's events across navigations
+// (FR-47.6), nothing at all with Global Privacy Control on, and an error nothing catches, counted
+// once.
 
 /** The mark in session storage that makes the lab's failing page fail (dev/shell/failing) */
 const FAIL_KEY = "muftah:fail";
@@ -34,6 +47,15 @@ async function turnOnGpc(page: Page) {
   await page.addInitScript(() =>
     Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { configurable: true, get: () => true }),
   );
+}
+
+/** Opens Push to Start's preview, as a demo shows the message in WhatsApp's place, and closes it again */
+async function previewPushToStart(page: Page, locale: "ar" | "en") {
+  const preview = overlay(page, CATALOGS[locale].demo.previewTitle);
+  await pushToStart(page).click();
+  await expect(preview).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
 }
 
 /** The scripts the page loads that hold the beacon */
@@ -105,7 +127,7 @@ test.describe("a car's page", () => {
   const fixtures = new CarFixtures();
   test.afterEach(() => fixtures.remove());
 
-  test("sends the car's view once in each page view, again after a link away and back, and a share each time (FR-47.6)", async ({
+  test("sends the car's view once in each page view, again after a link away and back, and a share and a contact each time (FR-47.6, FR-25.7)", async ({
     page,
   }) => {
     await copyOnShare(page);
@@ -114,6 +136,7 @@ test.describe("a car's page", () => {
     const expectSent = watchSent(page);
     const view = { e: "car_view", c: car.id, l: "ar" };
     const share = { e: "share_native", c: car.id, l: "ar" };
+    const contact = { e: "contact_whatsapp", c: car.id, l: "ar" };
 
     await page.goto(`/ar/cars/${car.slug}`);
     await expectSent(view);
@@ -122,6 +145,11 @@ test.describe("a car's page", () => {
     for (const at of [0, 1]) {
       await page.getByRole("button", { name: CATALOGS.ar.car.share, exact: true }).nth(at).click();
       await expectSent(share);
+    }
+    // A contact each time Push to Start is pressed
+    for (let press = 0; press < 2; press += 1) {
+      await previewPushToStart(page, "ar");
+      await expectSent(contact);
     }
 
     // The page a link leads on to sends no view of its own, and the way back shows the car's page as
@@ -138,7 +166,78 @@ test.describe("a car's page", () => {
     await expectProblems(page, problems);
   });
 
-  test("sends nothing with Global Privacy Control on, and loads nothing to, while Share works (TC-47-3)", async ({
+  test("sends a contact for each of More ways' calls and questions and for the viewing request's Send, and none for opening them (FR-25.7)", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(OPEN_HOURS);
+    const problems = await watchProblems(page);
+    const car = await seedCar("s01");
+    const expectSent = watchSent(page);
+    const words = CATALOGS.en;
+    const event = (name: string) => ({ e: name, c: car.id, l: "en" });
+    const back = page.getByRole("dialog").getByRole("button", { name: words.common.back, exact: true });
+
+    await page.goto(`/en/cars/${car.slug}`);
+    await expectSent(event("car_view"));
+    await hydrated(page, "en");
+    await page.getByRole("button", { name: words.contact.more, exact: true }).first().click();
+    const more = overlay(page, words.contact.more);
+    await expect(more).toBeVisible();
+    await page.waitForTimeout(QUIET);
+    await expectSent();
+    // In a demo Call shows its preview, and a question the message it would send
+    await more.locator('[data-contact-row="call"]').click();
+    await expectSent(event("contact_call"));
+    await back.click();
+    await more.locator('[data-contact-row^="question:"]').first().click();
+    await expectSent(event("contact_whatsapp"));
+    await back.click();
+    await more.locator('[data-contact-row="viewing"]').click();
+    const picker = overlay(page, words.contact.viewing.label);
+    await picker
+      .getByRole("group", { name: startingWith(words.viewing.day) })
+      .locator("label")
+      .first()
+      .click();
+    await picker
+      .getByRole("group", { name: startingWith(words.viewing.time) })
+      .locator("label")
+      .first()
+      .click();
+    // Opening the request and choosing its day and time count nothing, so the count is Send's
+    await page.waitForTimeout(QUIET);
+    await expectSent();
+    await picker.getByRole("button", { name: words.viewing.send }).click();
+    await expectSent(event("contact_viewing"));
+
+    await page.waitForTimeout(QUIET);
+    await expectSent();
+    await expectProblems(page, problems);
+  });
+
+  test("sends a contact for the press that opens Push to Start's preview, and none for the press that closes it, from 1024 px (FR-25.7)", async ({
+    page,
+    viewport,
+  }) => {
+    test.skip((viewport?.width ?? 0) < DESKTOP_FROM, "below 1024 px the preview's sheet covers Push to Start");
+    const problems = await watchProblems(page);
+    const car = await seedCar("s01");
+    const expectSent = watchSent(page);
+    const preview = overlay(page, CATALOGS.en.demo.previewTitle);
+    await page.goto(`/en/cars/${car.slug}`);
+    await expectSent({ e: "car_view", c: car.id, l: "en" });
+    await hydrated(page, "en");
+    await pushToStart(page).click();
+    await expect(preview).toBeVisible();
+    await expectSent({ e: "contact_whatsapp", c: car.id, l: "en" });
+    await pushToStart(page).click();
+    await expect(preview).toBeHidden();
+    await page.waitForTimeout(QUIET);
+    await expectSent();
+    await expectProblems(page, problems);
+  });
+
+  test("sends nothing with Global Privacy Control on, and loads nothing to, while Share and Push to Start work (TC-47-3)", async ({
     page,
   }) => {
     await copyOnShare(page);
@@ -150,6 +249,7 @@ test.describe("a car's page", () => {
     await hydrated(page, "en");
     await page.getByRole("button", { name: CATALOGS.en.car.share, exact: true }).first().click();
     await expect(page.getByText(CATALOGS.en.car.linkCopied)).toBeVisible();
+    await previewPushToStart(page, "en");
     await privacyLink(page, "en").click();
     await expect(page).toHaveURL(/\/en\/privacy$/);
     await page.goBack();
@@ -171,9 +271,7 @@ test.describe("a car's page", () => {
   });
 });
 
-test("sends a page view's events once each, a contact each time, and a page's view in each page view (FR-47.6)", async ({
-  page,
-}) => {
+test("sends a page view's events once each, and a page's view in each page view (FR-47.6)", async ({ page }) => {
   const problems = await watchProblems(page);
   const [first, second] = LAB_CARS;
   const expectSent = watchSent(page);
@@ -184,12 +282,7 @@ test("sends a page view's events once each, a contact each time, and a page's vi
   await page.goto("/en/dev/analytics");
   await expectSent({ e: "car_view", c: first, l: "en" });
   await press("Spin", 3);
-  await press("WhatsApp", 2);
-  await expectSent(
-    { e: "sig_spin", c: first, l: "en" },
-    { e: "contact_whatsapp", c: first, l: "en" },
-    { e: "contact_whatsapp", c: first, l: "en" },
-  );
+  await expectSent({ e: "sig_spin", c: first, l: "en" });
 
   // The next car's page, by a link: a page view of its own
   await page.getByRole("link", { name: "The second car" }).click();
@@ -219,7 +312,6 @@ test("sends nothing from the lab's pages with Global Privacy Control on, and loa
   const scripts = watchBeaconScripts(page);
   await page.goto("/en/dev/analytics");
   await page.getByRole("button", { name: "Spin" }).click();
-  await page.getByRole("button", { name: "WhatsApp" }).click();
   await page.getByRole("link", { name: "The second car" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Analytics lab, second car" })).toBeVisible();
   await page.waitForTimeout(QUIET);

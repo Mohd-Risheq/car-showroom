@@ -467,6 +467,9 @@
   --container-table-head: 8em;
   /* A table of three columns, as the inspection's mechanical items, beside another from 1440 px */
   --container-table-narrow: 32em;
+  /* The title block's actions from 1024 px (title-block.tsx): the row's width from which More ways
+     fits beside Push to Start, 431 px in both languages, so Share takes a line of its own */
+  --container-actions: 30rem;
   /* Tailwind's older max-w-prose, outside the container namespace */
   --max-width-prose: initial;
   /* DESIGN §3.4's breakpoints: the base styles from 320 px, then sm at 360 px, the reference phone,

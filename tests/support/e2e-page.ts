@@ -2,11 +2,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { IngestedEvent } from "../../src/lib/analytics/events.ts";
 import type { AppLocale } from "../../src/lib/i18n/locales.ts";
 import { CATALOGS } from "./catalogs.ts";
+import { serverSetting } from "./server-env.ts";
 
 // What the public site's journeys share: how long a test waits for what must not come, the width
 // the desktop's layout starts at, the wait for a page to run, and for the English offer to have its
-// room, the key that moves the focus on, the footer's link to the privacy page, the beacons a page
-// sends (FR-47), and Share made to copy, as it does in a browser without a share sheet (FR-09.11).
+// room, the key that moves the focus on, the footer's link to the privacy page and its hours at a
+// fixed hour, a page's canonical address, the beacons a page sends (FR-47), and Share made to copy,
+// as it does in a browser without a share sheet (FR-09.11).
 
 declare global {
   interface Window {
@@ -47,6 +49,27 @@ export const tabKey = (browserName: string) => (browserName === "webkit" ? "Alt+
 /** The footer's link to the privacy page */
 export const privacyLink = (page: Page, locale: AppLocale): Locator =>
   page.locator("footer").getByRole("link", { name: CATALOGS[locale].footer.privacy, exact: true });
+
+/**
+ * Tuesday 22 December 2026 at 10:00 in Amman, inside the seed's hours, Saturday to Thursday 09:00 to
+ * 21:00 (seed/settings.json): a moment for a page's clock, so the footer says the same each time
+ */
+export const OPEN_HOURS = new Date("2026-12-22T10:00:00+03:00");
+
+/**
+ * Lets the footer's open-now line come in, as it does once near the screen, and mark today's hours,
+ * the page's clock at OPEN_HOURS, then scrolls back to the top, so a screenshot of the whole page
+ * shows them the same each time
+ */
+export async function footerHoursIn(page: Page, locale: AppLocale) {
+  const hours = page.locator("footer [data-hours]");
+  await hours.scrollIntoViewIfNeeded();
+  await expect(hours.getByText(CATALOGS[locale].visit.openNow, { exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+}
+
+/** The page's canonical address, on the site's origin (SRS §15.1) */
+export const canonical = (path: string) => new URL(path, serverSetting("NEXT_PUBLIC_SITE_URL")).href;
 
 /** The beacons the page sends to API-03 from now on, as their bodies: the event's, or every one */
 export function watchBeacons(page: Page, event?: IngestedEvent): () => unknown[] {

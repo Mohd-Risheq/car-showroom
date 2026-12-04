@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { CarFixtures, seedCar } from "../support/car-fixture.ts";
 import { CATALOGS } from "../support/catalogs.ts";
+import { pushToStart } from "../support/contact.ts";
 import { DESKTOP_FROM, hydrated } from "../support/e2e-page.ts";
 import { EIGHTEEN } from "../support/fixture-photos.ts";
 
@@ -149,8 +150,9 @@ for (const [name, preference] of [
     await expectEdged(page.locator("[data-gallery-column] > div"));
     await expectEdged(page.getByText(car.reserved, { exact: true }));
 
+    // The title block's band, as the running panel says Sold to screen readers alone
     await page.goto(`/en${carPath(await fixtures.copy("s20", "sold"))}`);
-    await expectEdged(page.getByText(car.sold, { exact: true }));
+    await expectEdged(page.getByRole("heading", { level: 1 }).locator("..").getByText(car.sold, { exact: true }));
 
     const { priceJod } = await seedCar("s01");
     const drop = { fromJod: (priceJod ?? 0) + 2000, daysAgo: 3 };
@@ -215,4 +217,23 @@ test("under forced colours, the rail marks the photo in view (FR-10.1)", async (
     getComputedStyle(document.documentElement).getPropertyValue("--focus-ring-offset").trim(),
   );
   await expect(second).toHaveCSS("outline-offset", ring);
+});
+
+test("under forced colours, rings Push to Start's focus in the system's highlight, as it does its lit ring (DESIGN §3.5)", async ({
+  page,
+}) => {
+  await openForcing(page, "en", carPath((await seedCar("s01")).slug));
+  const control = pushToStart(page);
+  await control.focus();
+  const ring = await control.evaluate((element) => {
+    // The system's highlight, as an element that keeps its own colours computes it
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.setProperty("forced-color-adjust", "none");
+    probe.style.color = "Highlight";
+    const highlight = getComputedStyle(probe).color;
+    probe.remove();
+    return { shown: element.matches(":focus-visible"), colour: getComputedStyle(element).outlineColor, highlight };
+  });
+  expect(ring.shown).toBe(true);
+  expect(ring.colour).toBe(ring.highlight);
 });

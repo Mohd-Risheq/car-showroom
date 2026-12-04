@@ -4,6 +4,7 @@ import { seriousA11yIssues } from "../support/axe.ts";
 import { CATALOGS } from "../support/catalogs.ts";
 import { sideways } from "../support/layout.ts";
 import { expectProblems, watchProblems } from "../support/page-problems.ts";
+import { escaped } from "../support/patterns.ts";
 
 // SCR-14's Credits page (DESIGN §7.2.9) in each language: its title, description and headings, a
 // table for each list with rows, the software at the versions package.json pins, zxing-cpp's licence
@@ -48,9 +49,6 @@ const overflowOf = async (page: Page) => ({
   ),
   page: await sideways(page),
 });
-
-/** The text as a pattern that matches it alone */
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Each row heading's text, in the table's order */
 const rowHeadings = (table: Locator) => table.getByRole("rowheader").allTextContents();

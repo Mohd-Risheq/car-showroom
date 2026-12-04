@@ -2,6 +2,7 @@ import { type BrowserContext, expect, type Locator, type Page, test } from "@pla
 import { seriousA11yIssues } from "../support/axe.ts";
 import { CATALOGS } from "../support/catalogs.ts";
 import { inkOf, sideOf } from "../support/ink.ts";
+import { STICKY_BUDGET } from "../support/layout.ts";
 import { NO_BREAK_SPACE } from "../support/marks.ts";
 import { watchProblems } from "../support/page-problems.ts";
 
@@ -16,10 +17,9 @@ const DEV_PAGE = "/dev/locale";
 const YEAR_IN_SECONDS = 365 * 24 * 60 * 60;
 // --spacing-page, the page margin, from 16 px on a phone to 32 px, give or take a pixel's rounding
 const MARGIN = { min: 15, max: 33 };
-// DESIGN §8.4: all sticky chrome together, the prompt included, covers at most a quarter of the
-// screen's height. /dev/locale has no header, so these tests measure the card alone; shell.spec.ts
+// DESIGN §8.4's quarter of the screen (STICKY_BUDGET) counts the prompt with the rest of the
+// sticky chrome. /dev/locale has no header, so these tests measure the card alone; shell.spec.ts
 // measures it with the shell's header.
-const STICKY_BUDGET = 0.25;
 
 /** The English prompt, a region named by its text */
 const prompt = (page: Page) => page.getByRole("region", { name: AR.locale.prompt.text });
@@ -351,6 +351,15 @@ for (const locale of ["ar", "en"] as const) {
     expect(await price.textContent()).toBe(`14,500${NO_BREAK_SPACE}${names.unit}${names.spoken}`);
     await expect(price).toMatchAriaSnapshot(`- listitem: 14,500 ${names.spoken}`);
     expect(await price.locator("bdi").evaluate((number) => getComputedStyle(number).direction)).toBe("ltr");
+    // Still on one line in a box too narrow for it, its unit at a type step, as the action bar's price
+    // has, whose text-wrap turns wrapping back on (DESIGN §9.4)
+    const lines = await price.evaluate((item) => {
+      if (item instanceof HTMLElement) item.style.inlineSize = "2ch";
+      const unit = item.querySelector("[aria-hidden]");
+      unit?.classList.add("type-body");
+      return [item.querySelector("bdi"), unit].map((part) => part?.getClientRects().length);
+    });
+    expect(lines).toStrictEqual([1, 1]);
   });
 }
 

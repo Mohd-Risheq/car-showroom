@@ -235,7 +235,7 @@ export function PhotoGallery({ photos, chips, tick, fullscreen, words, dir }: Ph
     if (at === undefined) return;
     opener.current = event.currentTarget;
     setViewed(at);
-    show(event);
+    show(event.nativeEvent);
   }
 
   function toggleGroup(chip: PhotoGroup) {

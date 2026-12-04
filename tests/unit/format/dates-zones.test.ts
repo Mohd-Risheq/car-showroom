@@ -36,5 +36,6 @@ describe.each(["America/Los_Angeles", "Asia/Tokyo"])("in %s", (zone) => {
     expect(dates.formatDate("2024-03-01", "ar")).toBe("1 آذار 2024");
     expect(dates.formatDate("2024-12-31", "en")).toBe("31 Dec 2024");
     expect(dates.formatMonthYear("2024-03-01", "en")).toBe("Mar 2024");
+    expect(dates.formatSlot({ date: "2026-10-24", minute: 1020 }, "en")).toBe("Saturday 24 Oct, 17:00");
   });
 });

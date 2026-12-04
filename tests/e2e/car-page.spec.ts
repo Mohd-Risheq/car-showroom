@@ -10,11 +10,21 @@ import { seriousA11yIssues } from "../support/axe.ts";
 import { openBeforeItRuns } from "../support/before-it-runs.ts";
 import { CarFixtures, seedCar } from "../support/car-fixture.ts";
 import { CATALOGS } from "../support/catalogs.ts";
-import { copyOnShare, DESKTOP_FROM, hydrated, privacyLink, QUIET, tabKey, watchBeacons } from "../support/e2e-page.ts";
+import {
+  canonical,
+  copyOnShare,
+  DESKTOP_FROM,
+  hydrated,
+  privacyLink,
+  QUIET,
+  tabKey,
+  watchBeacons,
+} from "../support/e2e-page.ts";
 import { atEachWidth, iconSizes, REFLOW_WIDTHS, sideways } from "../support/layout.ts";
 import { LEFT_TO_RIGHT_MARK, NO_BREAK_SPACE } from "../support/marks.ts";
 import { expectProblems, watchProblems } from "../support/page-problems.ts";
-import { serverSetting } from "../support/server-env.ts";
+import { escaped, messagePattern, startingWith } from "../support/patterns.ts";
+import { settled } from "../support/photo-viewer.ts";
 
 // SCR-03's car page at its slug (FR-09.1, FR-09.2, SRS §11.4): every response has its true status
 // from its first request on, with the public site's headers. A public car's page is a 200 under the
@@ -69,26 +79,18 @@ const FACT_FIELDS = [
 const fixtures = new CarFixtures();
 test.afterEach(() => fixtures.remove());
 
-/** The text, escaped for a pattern */
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** A pattern for text that starts with the text given */
-const startingWith = (text: string) => new RegExp(`^${escaped(text)}`);
-
-/** A pattern for the whole of a message, any text in each value's place */
-const messagePattern = (message: string) => new RegExp(`^${escaped(message).replace(/\\\{\w+\\\}/g, ".+")}$`);
-
 /** A price's figures as the page writes them (BR-02) */
 const figures = (priceJod: number, locale: "ar" | "en") => new Intl.NumberFormat(INTL_LOCALE[locale]).format(priceJod);
-
-/** The page's canonical address, on the site's origin (SRS §15.1) */
-function canonical(path: string): string {
-  return new URL(path, serverSetting("NEXT_PUBLIC_SITE_URL")).href;
-}
 
 /** The page's Share buttons: the title block's first, then the one at the page's end (Region J) */
 const shareButtons = (page: Page, locale: "ar" | "en") =>
   page.getByRole("button", { name: CATALOGS[locale].car.share, exact: true });
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** A control's box on the screen, an empty one at the origin where it shows none */
+const boxOf = async (control: Locator): Promise<Box> =>
+  (await control.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
 
 /** Asks the server for the path without following a redirect */
 const ask = (page: Page, path: string) => page.request.get(path, { maxRedirects: 0 });
@@ -374,22 +376,36 @@ test.describe("the title block", () => {
       const { priceJod, bodyType } = await seedCar("s20");
       const slug = await fixtures.copy("s20", "sold");
       await page.goto(`/${locale}/cars/${slug}`);
-      await expect(page.getByText(CATALOGS[locale].car.sold, { exact: true })).toBeVisible();
-      // The title block's price, the page's only one: a sold car's bar holds its way on (D-049)
+      // The title block's band shows it, and the running panel says it to screen readers alone, after
+      // its sentence (DESIGN §7.2.3)
+      const titleBlock = page.getByRole("heading", { level: 1 }).locator("..");
+      const sold = CATALOGS[locale].car.sold;
+      await expect(titleBlock.getByText(sold, { exact: true })).toBeVisible();
+      await expect(page.locator("[data-sticky-contact]").getByText(sold, { exact: true })).toHaveClass("sr-only");
+      // The title block's price and the running panel's, which shows from 1024 px once the page has
+      // scrolled (FR-25.8): a sold car's bar holds its way on in the price's place (D-049)
       const price = priceJod ?? 0;
-      await expect(page.locator("s bdi")).toHaveText([figures(price, locale)]);
+      const struck = page.locator("s");
+      await expect(struck.locator("bdi")).toHaveText([figures(price, locale), figures(price, locale)]);
+      await expect(page.locator("[data-sticky-contact] s bdi")).toHaveText(figures(price, locale));
       // One line through the figures alone, in their face, at one height in every browser: a strike
       // of the whole price crossed figures and a unit of two sizes, which Chromium drew in three pieces
-      await expect(page.locator("s")).toHaveCSS("text-decoration-line", "none");
-      await expect(page.locator("s bdi")).toHaveCSS("text-decoration-line", "line-through");
-      // From 1024 px the title block leads on to similar cars; a phone's action bar does (FR-09.9)
-      const similar = similarCarsPath(locale, bodyType, price);
-      const links = page.locator(`a[href="${similar}"]`);
-      const [shown, hidden] = (page.viewportSize()?.width ?? 0) >= DESKTOP_FROM ? [0, 1] : [1, 0];
-      await expect(links.nth(shown)).toBeVisible();
-      await expect(links.nth(shown)).toHaveText(CATALOGS[locale].car.findSimilar);
-      await expect(links.nth(hidden)).toBeHidden();
-      await expect(links).toHaveCount(2);
+      for (const each of await struck.all()) {
+        await expect(each).toHaveCSS("text-decoration-line", "none");
+        await expect(each.locator("bdi")).toHaveCSS("text-decoration-line", "line-through");
+      }
+      // From 1024 px the title block leads on to similar cars, and below a phone's action bar does; the
+      // running panel does too once it shows (FR-09.9, FR-25.8)
+      const similar = `a[href="${similarCarsPath(locale, bodyType, price)}"]`;
+      const inTitleBlock = titleBlock.locator(similar);
+      const inBar = page.locator(`[data-action-bar] ${similar}`);
+      const desktop = (page.viewportSize()?.width ?? 0) >= DESKTOP_FROM;
+      const [shown, hidden] = desktop ? [inTitleBlock, inBar] : [inBar, inTitleBlock];
+      await expect(shown).toBeVisible();
+      await expect(shown).toHaveText(CATALOGS[locale].car.findSimilar);
+      await expect(hidden).toBeHidden();
+      await expect(page.locator(`[data-sticky-contact] ${similar}`)).toBeHidden();
+      await expect(page.locator(similar)).toHaveCount(3);
     });
   }
 
@@ -417,28 +433,111 @@ test.describe("the title block", () => {
   });
 
   test("says a car's price is before customs while customs aren't paid (BR-45)", async ({ page }) => {
-    // The title block's note, then the action bar's, which shows below 1024 px (FR-02.2)
+    // The title block's note, the action bar's, which shows below 1024 px (FR-02.2), and the running
+    // panel's, first in the page and shown from 1024 px once the page has scrolled (FR-25.8)
     const note = page.getByText(CATALOGS.ar.car.priceBeforeCustoms);
     await page.goto(`/ar/cars/${(await seedCar("s28")).slug}`);
-    await expect(note.first()).toBeVisible();
-    await expect(note).toHaveCount(2);
+    await expect(note.filter({ visible: true }).first()).toBeVisible();
+    await expect(note).toHaveCount(3);
     await page.goto(`/ar/cars/${(await seedCar("s01")).slug}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(note).toHaveCount(0);
   });
 
   for (const locale of LOCALES) {
-    test(`hangs Share's icon at the column's edge, in line with the title above it, in ${locale}`, async ({ page }) => {
-      await page.goto(`/${locale}/cars/${(await seedCar("s01")).slug}`);
-      await hydrated(page, locale);
-      const icon = await shareButtons(page, locale).first().locator("svg").boundingBox();
-      const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    test(`hangs Share's icon at the column's edge where Share starts its line, in line with the title above it, in ${locale}`, async ({
+      page,
+    }) => {
       // Where a line starts: on the right in Arabic
       const start = (box: { x: number; width: number } | null) =>
         locale === "ar" ? (box?.x ?? 0) + (box?.width ?? 0) : (box?.x ?? 0);
-      expect(start(icon)).toBeCloseTo(start(title), 0);
+      const hangs = async () => {
+        await hydrated(page, locale);
+        const icon = await shareButtons(page, locale).first().locator("svg").boundingBox();
+        const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+        expect(start(icon)).toBeCloseTo(start(title), 0);
+      };
+      // A sold car's Share starts its line at every width, as it offers no contact (D-053)
+      await page.goto(`/${locale}/cars/${await fixtures.copy("s01", "sold")}`);
+      await hangs();
+      // Any other car's has a line of its own under the car's actions at 1440 px, and below 1024 px
+      // follows More ways on its line, as the action bar holds the rest, or starts the next line where
+      // there's no room beside it, as in Arabic on a phone, and hangs there too (D-053)
+      await page.goto(`/${locale}/cars/${(await seedCar("s01")).slug}`);
+      if ((page.viewportSize()?.width ?? 0) >= DESKTOP_FROM) return hangs();
+      await hydrated(page, locale);
+      const more = await page.getByRole("button", { name: CATALOGS[locale].contact.more, exact: true }).boundingBox();
+      const share = await shareButtons(page, locale).first().boundingBox();
+      const middle = (box: { y: number; height: number } | null) => (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      if (Math.abs(middle(share) - middle(more)) >= 1) return hangs();
+      // Where a line ends: on the left in Arabic; Share starts past More ways' end
+      const end = (box: { x: number; width: number } | null) =>
+        locale === "ar" ? (box?.x ?? 0) : (box?.x ?? 0) + (box?.width ?? 0);
+      expect(locale === "ar" ? start(share) < end(more) : start(share) > end(more)).toBe(true);
+    });
+
+    test(`keeps a car's actions to two lines from 1024 px, Share following More ways onto the second where the column can't hold More ways beside Push to Start, in ${locale} (D-053)`, async ({
+      page,
+    }) => {
+      test.skip((page.viewportSize()?.width ?? 0) < DESKTOP_FROM, "below 1024 px the action bar holds Push to Start");
+      // Where a line starts and where it ends: on the right and on the left in Arabic
+      const start = (box: Box) => (locale === "ar" ? box.x + box.width : box.x);
+      const end = (box: Box) => (locale === "ar" ? box.x : box.x + box.width);
+      const middle = (box: Box) => box.y + box.height / 2;
+      const actions = page.locator("[data-contact-anchor]");
+      await page.goto(`/${locale}/cars/${(await seedCar("s01")).slug}`);
+      await hydrated(page, locale);
+      // A column too narrow for More ways beside Push to Start, as at 1024 px, to one that would
+      // hold Share beside them too, as at 1920 px
+      for (const width of [DESKTOP_FROM, 1100, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        const pushToStart = await boxOf(actions.locator("[data-push-to-start]"));
+        const more = await boxOf(actions.getByRole("button", { name: CATALOGS[locale].contact.more, exact: true }));
+        const share = await boxOf(shareButtons(page, locale).first());
+        const middles = [pushToStart, more, share].map(middle).sort((a, b) => a - b);
+        const lines = 1 + middles.slice(1).filter((at, index) => at - (middles[index] ?? at) >= 1).length;
+        expect(lines, `${width} px`).toBe(2);
+        if (Math.abs(middle(share) - middle(more)) < 1) {
+          // Past More ways' end, whose end margin makes up Share's hang
+          expect(locale === "ar" ? start(share) < end(more) : start(share) > end(more), `${width} px`).toBe(true);
+        } else {
+          const icon = await boxOf(shareButtons(page, locale).first().locator("svg"));
+          const title = await boxOf(page.getByRole("heading", { level: 1 }));
+          expect(start(icon), `${width} px`).toBeCloseTo(start(title), 0);
+        }
+      }
     });
   }
+
+  test.describe("without JavaScript", () => {
+    test.use({ javaScriptEnabled: false });
+
+    for (const locale of LOCALES) {
+      test(`gives Share a line of its own under Push to Start from 1024 px, where More ways is hidden, its icon in line with the title, in ${locale} (D-053)`, async ({
+        page,
+      }) => {
+        test.skip((page.viewportSize()?.width ?? 0) < DESKTOP_FROM, "below 1024 px the action bar holds Push to Start");
+        // Where a line starts: on the right in Arabic
+        const start = (box: Box) => (locale === "ar" ? box.x + box.width : box.x);
+        const actions = page.locator("[data-contact-anchor]");
+        const share = shareButtons(page, locale).first();
+        await page.goto(`/${locale}/cars/${(await seedCar("s01")).slug}`);
+        // A row too narrow for More ways beside Push to Start, where Share would follow it, to one
+        // as wide as --container-actions
+        for (const width of [DESKTOP_FROM, 1100, 1280, 1440]) {
+          const at = `${width} px`;
+          await page.setViewportSize({ width, height: 900 });
+          const more = actions.getByRole("button", { name: CATALOGS[locale].contact.more, exact: true });
+          await expect(more, at).toBeHidden();
+          const pushToStart = await boxOf(actions.locator("[data-push-to-start]"));
+          expect((await boxOf(share)).y, at).toBeGreaterThanOrEqual(pushToStart.y + pushToStart.height);
+          const icon = await boxOf(share.locator("svg"));
+          const title = await boxOf(page.getByRole("heading", { level: 1 }));
+          expect(start(icon), at).toBeCloseTo(start(title), 0);
+        }
+      });
+    }
+  });
 
   test("sets the year and make over the model name a step above the site's lead, 22 px on a 360 px phone and 26 px on a 1440 px screen (D-049)", async ({
     page,
@@ -1082,10 +1181,11 @@ test("every icon on a car's page and in its fullscreen gallery is 20 or 24 px (D
   await hydrated(page, "en");
   const onPage = await iconSizes(page);
   expect(onPage.length).toBeGreaterThan(0);
-  // Opened from the keyboard, the gallery shows at once, at its size (DESIGN §4.2)
+  // Opened from the keyboard, the gallery shows at once (DESIGN §4.2), measured once Base UI has let
+  // go of its starting style, 0.97 of its size, which CI's WebKit phone once caught an icon in
   await page.locator("[data-photo]").first().getByRole("button").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await settled(page);
   const inGallery = await iconSizes(page);
   expect(inGallery.length).toBeGreaterThan(onPage.length);
   for (const { name, width, height } of inGallery) {

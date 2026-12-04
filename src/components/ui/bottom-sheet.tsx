@@ -22,9 +22,9 @@ import { SheetMotion } from "./sheet-motion";
 // DESIGN §6.1's draggable bottom sheet. Base UI's Dialog traps focus, locks the page's scroll,
 // hides the page behind from assistive technology with aria-hidden, and closes the sheet on Escape
 // and on a tap outside it. A drag of the header moves the sheet, even mid-flight, and a flick down
-// or a drag past half its height closes it (drag-release.ts); sheet-motion.ts moves it. Its
-// visible title takes focus on open, and its close button lets a screen reader on a touch screen
-// leave it (DESIGN §8.1 and §8.4).
+// or a drag past half its height closes it (drag-release.ts); sheet-motion.ts moves it, at once
+// where a key opened or closed it (DESIGN §4.2). Its visible title takes focus on open, and its
+// close button lets a screen reader on a touch screen leave it (DESIGN §8.1 and §8.4).
 
 /** The page margin plus the home indicator's safe area, under the sheet's last block */
 const SAFE_BOTTOM = "pb-[calc(var(--spacing-page)+env(safe-area-inset-bottom))]";
@@ -39,6 +39,10 @@ type BottomSheetProps = {
   /** The button that opens the sheet, which gets the ARIA state that goes with it */
   trigger?: ReactElement;
   title: ReactNode;
+  /** Under the title, as the contact sheet reads its car back: the dialog's description */
+  description?: ReactNode;
+  /** The way back to the view before, on a row of its own over the title, the close button beside it */
+  back?: ReactNode;
   /** The close button's name, from the catalogs */
   closeLabel: string;
   /** Pinned under the content, as the filter sheet's "Show N cars" */
@@ -48,6 +52,8 @@ type BottomSheetProps = {
    * element that had it before the sheet opened
    */
   finalFocus?: Dialog.Popup.Props["finalFocus"];
+  /** How the press that opened it was made, where the sheet's code came after it, unheard */
+  input?: Input | undefined;
   children: ReactNode;
 };
 
@@ -58,9 +64,12 @@ export function BottomSheet({
   onOpenChange,
   trigger,
   title,
+  description,
+  back,
   closeLabel,
   footer,
   finalFocus,
+  input,
   children,
 }: BottomSheetProps) {
   const actions = useRef<Dialog.Root.Actions>(null);
@@ -75,6 +84,11 @@ export function BottomSheet({
   const sheet = useCallback((element: HTMLDivElement | null) => {
     setMotion(element ? new SheetMotion(element, backdrop) : null);
   }, []);
+
+  // Before the motion reads it
+  useLayoutEffect(() => {
+    if (open && input) lastInputRef.current = input;
+  }, [open, input, lastInputRef]);
 
   useLayoutEffect(() => {
     if (!motion) return;
@@ -136,6 +150,16 @@ export function BottomSheet({
     }
   }
 
+  const close = (
+    <Dialog.Close
+      render={
+        <Button variant="quiet" size="icon" aria-label={closeLabel}>
+          <XIcon />
+        </Button>
+      }
+    />
+  );
+
   return (
     <Dialog.Root open={open} onOpenChange={onChange} actionsRef={actions}>
       {trigger ? <Dialog.Trigger render={trigger} /> : null}
@@ -158,17 +182,22 @@ export function BottomSheet({
             onPointerCancel={onPointerUp}
           >
             <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-full bg-line" />
+            {back ? (
+              <div className="-mx-3 flex items-center justify-between gap-4 pt-2">
+                {back}
+                {close}
+              </div>
+            ) : null}
             <div className="flex items-center justify-between gap-4 py-2">
-              <Dialog.Title ref={heading} tabIndex={-1} className="text-lg font-semibold public:type-lead">
-                {title}
-              </Dialog.Title>
-              <Dialog.Close
-                render={
-                  <Button variant="quiet" size="icon" aria-label={closeLabel}>
-                    <XIcon />
-                  </Button>
-                }
-              />
+              <div className="flex min-w-0 flex-col gap-1">
+                <Dialog.Title ref={heading} tabIndex={-1} className="text-lg font-semibold public:type-lead">
+                  {title}
+                </Dialog.Title>
+                {description ? (
+                  <Dialog.Description className="type-small text-muted">{description}</Dialog.Description>
+                ) : null}
+              </div>
+              {back ? null : close}
             </div>
           </div>
           <div

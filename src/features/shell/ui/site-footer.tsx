@@ -2,23 +2,30 @@ import { ArrowUpRightIcon } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { LanguageSwitch } from "@/components/ui/language-switch";
+import { cn } from "@/lib/class-names";
 import type { PublicSettingsDTO } from "@/lib/db/public-dto";
 import { formatPhone } from "@/lib/format/phone";
+import { openingHours } from "@/lib/hours/schedule";
 import { textIn } from "@/lib/i18n/bilingual";
 import { type AppLocale, directionOf, otherLocale } from "@/lib/i18n/locales";
+import { slotAt } from "@/lib/i18n/slot";
 import { footerContacts } from "../domain/footer-contacts";
 import { pagePath } from "../domain/pages";
 import { currentYear } from "../server/year";
+import { FooterHours } from "./footer-hours";
 
 // FR-02 and DESIGN §7.1.1: the public footer, on --surface-1. Three columns from 768 px, stacked on
-// a phone: Visit, with the address (T-23 adds the hours and whether the showroom is open now);
-// Contact, with WhatsApp, the phone and the social links; and the site's own pages, in two columns
-// where there is room, so the list doesn't set the footer's height. The bottom row has the
-// copyright, the demo notice in demo mode, the language switch and the credit to the site's author.
-// The footer ends clear of whatever holds the bottom of the screen (globals.css's --page-end).
-// Without JavaScript it is how a phone reaches the site's pages and the other language, as the
-// header's switch is in the menu there (D-047); the menu's way to the dealer side in demo mode
-// needs JavaScript. In demo mode no contact leaves the site (BR-14, footer-contacts.ts).
+// a phone: Visit, with the address, the week's hours and whether the showroom is open now
+// (footer-hours.tsx); Contact, with WhatsApp, the phone and the social links; and the site's own
+// pages, in two columns where there is room, so the list doesn't set the footer's height. The
+// bottom row has the copyright, the demo notice in demo mode, the language switch and the credit to
+// the site's author. The footer ends clear of whatever holds the bottom of the screen (globals.css's
+// --page-end). Without JavaScript it is how a phone reaches the site's pages and the other
+// language, as the header's switch is in the menu there (D-047); the menu's way to the dealer side
+// in demo mode needs JavaScript. In demo mode no contact leaves the site (BR-14,
+// footer-contacts.ts): the number opens the Call preview, through the shell's contact host
+// (contact-host.tsx), which also gives the WhatsApp link its tab. The footer's contacts count no
+// event, as they are for no car (FR-25.7).
 
 /** The author's site, which the credit links to */
 const AUTHOR_SITE = "https://mrisheq.com";
@@ -35,6 +42,8 @@ export async function SiteFooter({ locale, settings, demo }: SiteFooterProps) {
   const nav = await getTranslations("nav");
   const contact = await getTranslations("contact");
   const demoText = await getTranslations("demo");
+  const visit = await getTranslations("visit");
+  const format = await getTranslations("format");
   const year = await currentYear();
   const address = textIn(settings.address, locale);
   const social = (["instagram", "facebook", "tiktok"] as const).flatMap((network) => {
@@ -56,19 +65,40 @@ export async function SiteFooter({ locale, settings, demo }: SiteFooterProps) {
               {address.text}
             </p>
           )}
+          <FooterHours
+            opening={openingHours(settings)}
+            locale={locale}
+            words={{
+              title: footer("hours"),
+              range: format("range", { from: slotAt(0), to: slotAt(1) }),
+              openNow: visit("openNow"),
+              closedOpens: visit("closedOpens", { day: slotAt(0), time: slotAt(1) }),
+              closed: visit("closedDay"),
+              today: visit("today"),
+              tomorrow: visit("tomorrow"),
+            }}
+          />
         </div>
         <div>
           <h2 className={HEADING}>{footer("contact")}</h2>
           <ul>
             {footerContacts(settings, demo).map((entry) =>
               entry.kind === "demo" ? (
-                <li key={entry.kind} className="flex min-h-11 flex-wrap items-center gap-2">
-                  <span dir="ltr">{entry.number}</span>
-                  <span className="rounded-full bg-surface-3 px-2 type-small">{demoText("tag")}</span>
+                <li key={entry.kind}>
+                  <button
+                    type="button"
+                    data-contact-open="call"
+                    aria-haspopup="dialog"
+                    aria-expanded="false"
+                    className={cn(LINK, "flex-wrap gap-2 text-start")}
+                  >
+                    <span dir="ltr">{entry.number}</span>
+                    <span className="rounded-full bg-surface-3 px-2 type-small">{demoText("tag")}</span>
+                  </button>
                 </li>
               ) : (
                 <li key={entry.kind}>
-                  <a href={entry.href} className={LINK}>
+                  <a href={entry.href} rel="noreferrer" className={LINK}>
                     {entry.kind === "whatsapp" ? contact("cta") : <span dir="ltr">{formatPhone(entry.e164)}</span>}
                   </a>
                 </li>

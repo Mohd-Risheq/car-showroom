@@ -100,8 +100,12 @@ const groupSchema = z.object({
 export function analyzerGroups(jsonl: string): Map<string, AnalyzerGroup[]> {
   const fileBytes = new Map<string, number>();
   const groups: Array<z.infer<typeof groupSchema>> = [];
+  // A line the export repeats counts once: it lists every part of a chunk that a route's lazy groups
+  // share twice on some routes, as the car page's (T-23)
+  const seen = new Set<string>();
   for (const line of jsonl.split("\n")) {
-    if (!line.startsWith("{")) continue;
+    if (!line.startsWith("{") || seen.has(line)) continue;
+    seen.add(line);
     const record: unknown = JSON.parse(line);
     const part = partSchema.safeParse(record);
     if (part.success) {
@@ -195,10 +199,17 @@ export function emittedImports(
 }
 
 /**
- * How far an analyzer group's bytes may be from its import's chunks. The analyzer's own build
- * gives each file 43 more bytes and other chunk names, and some code holds chunk names (D-037).
+ * How far an analyzer group's bytes may be from its import's chunks: 128 B for an import of one
+ * chunk, and 43 B more for each further chunk. The analyzer's own build gives each file 43 more
+ * bytes and other chunk names, and some code holds chunk names (D-037); the contact overlay's import
+ * of four chunks runs 139 B over (T-23).
  */
 const PAIR_TOLERANCE_BYTES = 128;
+const FURTHER_CHUNK_TOLERANCE_BYTES = 43;
+
+/** How far an analyzer group's bytes may be from this import's, by the chunks it fetches */
+const toleranceOf = ({ chunks }: EmittedImport) =>
+  PAIR_TOLERANCE_BYTES + FURTHER_CHUNK_TOLERANCE_BYTES * Math.max(0, chunks.length - 1);
 
 /**
  * Which dynamic import each of a route's analyzer groups is, by bytes. Fails closed: the counts
@@ -218,7 +229,7 @@ export function pairGroups(
     };
   }
   const near = (group: AnalyzerGroup) =>
-    imports.filter((entry) => Math.abs(entry.rawBytes - group.rawBytes) <= PAIR_TOLERANCE_BYTES);
+    imports.filter((entry) => Math.abs(entry.rawBytes - group.rawBytes) <= toleranceOf(entry));
   const claims = new Map<EmittedImport, number>();
   for (const entry of groups.flatMap(near)) claims.set(entry, (claims.get(entry) ?? 0) + 1);
   const pairs: Array<{ module: ModuleRef; chunks: string[] }> = [];
@@ -229,7 +240,9 @@ export function pairGroups(
     const chunks = candidates.map((entry) => entry.chunks.join(" + ")).join(", ");
     const named = `the lazy chunks of ${group.module.path} (${group.rawBytes} bytes in the analyzer)`;
     if (candidates.length === 0) {
-      problems.push(`${route}: no dynamic import in the build is within ${PAIR_TOLERANCE_BYTES} bytes of ${named}`);
+      problems.push(
+        `${route}: no dynamic import in the build is within ${PAIR_TOLERANCE_BYTES} bytes, ${FURTHER_CHUNK_TOLERANCE_BYTES} more for each further chunk, of ${named}`,
+      );
     } else if (candidates.length > 1) {
       problems.push(`${route}: ${named} can't be told apart by size: ${chunks}`);
     } else if (only && claims.get(only) !== 1) {

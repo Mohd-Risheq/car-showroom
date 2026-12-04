@@ -1,3 +1,4 @@
+import type { Question } from "@/features/contact/domain/questions";
 import type { ItemWord, SummaryKey } from "@/features/inspection/domain/summary";
 import type { MechState, PanelId, PanelState, PhotoGroup, SohSource } from "@/lib/db/enums";
 import type { FEATURE_GROUPS } from "@/lib/db/feature-keys";
@@ -37,8 +38,16 @@ export type CarPageKey =
   | `enum.panel_id.${PanelId}`
   | `enum.panel_state.${PanelState}`
   | `enum.mech_state.${MechState}`
-  | `common.${"close" | "previous" | "next"}`
-  | "errors.code.internal";
+  | `common.${"close" | "previous" | "next" | "copy" | "copied"}`
+  | "errors.code.internal"
+  | `contact.${"whatsapp.template" | "whatsapp.question" | "waitlist.template" | "viewing.template"}`
+  | `contact.q.${Question}`
+  | `contact.${"cta" | "more" | "call" | "qr" | "viewing.label"}`
+  | `viewing.${"day" | "time" | "send" | "none"}`
+  | `demo.${"previewTitle" | "contactPreview" | "copyMessage"}`
+  | `visit.${"title" | "today" | "tomorrow" | "openNow" | "closedOpens" | "closedDay"}`
+  | "format.range"
+  | "car.stickyCta";
 
 /** The catalog's messages, as next-intl's getTranslations() gives them */
 export type Translate = (key: CarPageKey, values?: Record<string, string | number>) => string;

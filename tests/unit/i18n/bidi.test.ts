@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beforeSign, isolate, isolateScripts } from "@/lib/i18n/bidi";
+import { beforeSign, closeIsolates, isolate, isolateScripts } from "@/lib/i18n/bidi";
 import {
   FIRST_STRONG_ISOLATE,
   LEFT_TO_RIGHT_ISOLATE,
@@ -58,5 +58,22 @@ describe("isolateScripts", () => {
   it("leaves text with a letter of neither script as it is", () => {
     expect(isolateScripts("+ / 2")).toBe("+ / 2");
     expect(isolateScripts("")).toBe("");
+  });
+});
+
+describe("closeIsolates", () => {
+  it("pops each isolate a text leaves open, the innermost first", () => {
+    expect(closeIsolates(`2021 Toyota ${LEFT_TO_RIGHT_ISOLATE}Corolla`)).toBe(`2021 Toyota ${ltr("Corolla")}`);
+    expect(closeIsolates(`${RIGHT_TO_LEFT_ISOLATE}فل ${FIRST_STRONG_ISOLATE}GXR`)).toBe(
+      `${RIGHT_TO_LEFT_ISOLATE}فل ${FIRST_STRONG_ISOLATE}GXR${POP_DIRECTIONAL_ISOLATE}${POP_DIRECTIONAL_ISOLATE}`,
+    );
+  });
+
+  it("leaves a text whose isolates all close as it is, and a pop with none open closes nothing", () => {
+    expect(closeIsolates(`${ltr("E 300")} ${rtl("لاين")}`)).toBe(`${ltr("E 300")} ${rtl("لاين")}`);
+    expect(closeIsolates("2021 Toyota Corolla")).toBe("2021 Toyota Corolla");
+    expect(closeIsolates(`${POP_DIRECTIONAL_ISOLATE}GXR ${LEFT_TO_RIGHT_ISOLATE}AMG`)).toBe(
+      `${POP_DIRECTIONAL_ISOLATE}GXR ${ltr("AMG")}`,
+    );
   });
 });

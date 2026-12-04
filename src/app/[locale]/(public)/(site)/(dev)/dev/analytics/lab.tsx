@@ -6,9 +6,10 @@ import { PageEvent } from "@/lib/analytics/page-event";
 import { track } from "@/lib/analytics/track";
 
 /**
- * A car page's events on a page that stands in for one: its view, the spin and a WhatsApp tap, and a
- * tap whose handler throws, as an error nothing catches (UNCAUGHT). Each tap's error has its number,
- * as WebKit's inspector folds an error that repeats the last into a count, which Playwright drops.
+ * A car page's events on a page that stands in for one: its view and the spin, and a tap whose
+ * handler throws, as an error nothing catches (UNCAUGHT). Each tap's error has its number, as WebKit's
+ * inspector folds an error that repeats the last into a count, which Playwright drops. The car's
+ * page counts its contacts itself (T-23).
  */
 export function AnalyticsLab({ car }: { car: string }) {
   const taps = useRef(0);
@@ -17,9 +18,6 @@ export function AnalyticsLab({ car }: { car: string }) {
       <PageEvent event="car_view" car={car} />
       <Button variant="secondary" onClick={() => track("sig_spin", car)}>
         Spin
-      </Button>
-      <Button variant="secondary" onClick={() => track("contact_whatsapp", car)}>
-        WhatsApp
       </Button>
       <Button
         variant="secondary"

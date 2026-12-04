@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CarGoneIntro } from "@/features/car-page/ui/car-gone";
+import { GoneIntro } from "@/features/shell/ui/gone-intro";
 import en from "../../../messages/en.json";
 import { CATALOGS } from "../../support/catalogs";
 
-// The car page's 404's heading as the server renders it (DESIGN §7.2.11): a car the site showed is no
-// longer listed, with Find a similar car to its body type under it, and any other slug has the site's
-// 404 heading and line. What the browser shows after the swap is tests/e2e/car-page.spec.ts's.
+// A 404 view's heading as the server renders it (DESIGN §7.2.11): a car the site showed is no longer
+// listed, with Find a similar car under it, and any other slug or path has the site's 404 heading and
+// line. What the browser shows after the swap is tests/e2e/car-page.spec.ts's.
 
 const labels = (locale: "ar" | "en") => ({
   notFound: CATALOGS[locale].errors.notFound.title,
@@ -23,10 +23,11 @@ const text = (markup: string) =>
     .filter(Boolean)
     .map((part) => part.replaceAll("&#x27;", "'").replaceAll("&amp;", "&").replaceAll("&quot;", '"'));
 
-describe("the car's 404's heading", () => {
-  it("says a car that was here is no longer listed, and leads to cars of its body type", () => {
+describe("a 404's heading", () => {
+  it("says a car that was here is no longer listed, and leads to cars like it", () => {
     for (const locale of ["ar", "en"] as const) {
-      const markup = renderToStaticMarkup(<CarGoneIntro bodyType="suv" locale={locale} labels={labels(locale)} />);
+      const similar = `/${locale}/cars?body=suv` as const;
+      const markup = renderToStaticMarkup(<GoneIntro similar={similar} labels={labels(locale)} />);
       expect(markup).toMatch(/<h1[^>]*>[^<]*<\/h1>/);
       expect(text(markup), locale).toStrictEqual([CATALOGS[locale].errors.carGone, CATALOGS[locale].car.findSimilar]);
       expect(markup).toContain(`href="/${locale}/cars?body=suv"`);
@@ -34,13 +35,13 @@ describe("the car's 404's heading", () => {
   });
 
   it("is the site's 404 heading and line for a car that never was here", () => {
-    const markup = renderToStaticMarkup(<CarGoneIntro bodyType={null} locale="en" labels={labels("en")} />);
+    const markup = renderToStaticMarkup(<GoneIntro similar={null} labels={labels("en")} />);
     expect(text(markup)).toStrictEqual([en.errors.notFound.title, en.errors.notFound.body]);
     expect(markup).not.toContain("<a ");
   });
 
   it("is the site's until the browser reads what the page's view noted", () => {
-    const markup = renderToStaticMarkup(<CarGoneIntro locale="en" labels={labels("en")} />);
+    const markup = renderToStaticMarkup(<GoneIntro labels={labels("en")} />);
     expect(text(markup)).toStrictEqual([en.errors.notFound.title, en.errors.notFound.body]);
   });
 });

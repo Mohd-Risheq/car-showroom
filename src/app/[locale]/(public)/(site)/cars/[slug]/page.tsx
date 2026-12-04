@@ -6,9 +6,11 @@ import { CarNotFoundView } from "@/features/car-page/ui/car-not-found-view";
 import { CarPageView } from "@/features/car-page/ui/car-page-view";
 import { getInventoryIndex } from "@/features/inventory/server/inventory-index";
 import { getDealerId } from "@/features/settings/server/dealer-id";
+import { getSettings } from "@/features/settings/server/public-settings";
 import { carPath } from "@/features/shell/domain/pages";
 import { NotFoundPage } from "@/features/shell/ui/not-found-page";
 import { PageEvent } from "@/lib/analytics/page-event";
+import { isDemoMode } from "@/lib/deployment";
 import { getAppLocale } from "@/lib/i18n/server";
 import { siteUrl } from "@/lib/site-url";
 
@@ -18,7 +20,8 @@ import { siteUrl } from "@/lib/site-url";
 // of it, and the page is then kept with its data's tags. The route reads its slug alone, so its
 // layouts and it stay static. A car's page counts its view once it has hydrated (API-03's car_view),
 // and the 404 counts none. The page's own address, which Share sends (FR-09.11), is the route's to
-// give, as the demo's route gives its own (FR-45.4a).
+// give, as the demo's route gives its own (FR-45.4a), and so are the dealer's settings and whether
+// the site is a demo, which the car's contact reads (FR-25, BR-14).
 
 export const ensureStatic = "navigation";
 
@@ -49,9 +52,10 @@ export default async function CarPage({ params }: PageProps<"/[locale]/cars/[slu
   if (result.kind === "redirect") permanentRedirect(carPath(await getAppLocale(), result.slug));
   if (result.kind === "notFound") return <NotFoundPage view={<CarNotFoundView gone={result.gone} />} />;
   const url = siteUrl(carPath(await getAppLocale(), result.car.slug));
+  const settings = await getSettings(await getDealerId());
   return (
     <>
-      <CarPageView car={result.car} url={url} />
+      <CarPageView car={result.car} url={url} settings={settings} demo={isDemoMode()} />
       <PageEvent event="car_view" car={result.car.id} />
     </>
   );

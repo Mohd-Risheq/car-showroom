@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDuration, formatMonthYear, formatTime } from "@/lib/format/dates";
+import {
+  formatDate,
+  formatDayOfMonth,
+  formatDuration,
+  formatMinute,
+  formatMonth,
+  formatMonthYear,
+  formatShortDay,
+  formatSlot,
+  formatTime,
+  formatWeekday,
+  formatWeekdayDate,
+} from "@/lib/format/dates";
 import { LOCALES } from "@/lib/i18n/locales";
 
 // BR-03: the Gregorian calendar, with Levantine month names in Arabic and Western digits, and a
@@ -94,5 +106,70 @@ describe("formatDuration", () => {
 
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("refuses %s seconds", (seconds) => {
     expect(() => formatDuration(seconds)).toThrow(RangeError);
+  });
+});
+
+describe("formatMinute", () => {
+  it("writes a minute of the day on the 24-hour clock", () => {
+    expect(formatMinute(0)).toBe("00:00");
+    expect(formatMinute(540)).toBe("09:00");
+    expect(formatMinute(1230)).toBe("20:30");
+    expect(formatMinute(1439)).toBe("23:59");
+  });
+
+  it.each([-1, 1440, 9.5, Number.NaN])("refuses %d", (minute) => {
+    expect(() => formatMinute(minute)).toThrow(RangeError);
+  });
+});
+
+describe("formatWeekday", () => {
+  it("names a date's day of the week in full, in both languages", () => {
+    expect(formatWeekday("2026-10-24", "en")).toBe("Saturday");
+    expect(formatWeekday("2026-10-24", "ar")).toBe("السبت");
+    expect(formatWeekday("2026-10-23", "en")).toBe("Friday");
+    expect(formatWeekday("2026-10-23", "ar")).toBe("الجمعة");
+  });
+});
+
+describe("formatWeekdayDate", () => {
+  it("writes a date with its day of the week, the month short in English and spelt out in Arabic", () => {
+    expect(formatWeekdayDate("2026-10-24", "en")).toBe("Saturday 24 Oct");
+    expect(formatWeekdayDate("2026-10-24", "ar")).toBe("السبت 24 تشرين الأول");
+  });
+});
+
+describe("formatShortDay", () => {
+  it("writes a date in short: English shortens the day of the week, Arabic keeps its name", () => {
+    expect(formatShortDay("2026-10-24", "en")).toBe("Sat 24");
+    expect(formatShortDay("2026-10-24", "ar")).toBe("السبت 24");
+    expect(formatShortDay("2026-11-04", "en")).toBe("Wed 4");
+    expect(formatShortDay("2026-11-04", "ar")).toBe("الأربعاء 4");
+  });
+});
+
+describe("formatDayOfMonth", () => {
+  it("writes a date's day of the month alone, in Western digits", () => {
+    expect(formatDayOfMonth("2026-10-24", "en")).toBe("24");
+    expect(formatDayOfMonth("2026-10-24", "ar")).toBe("24");
+    expect(formatDayOfMonth("2026-11-04", "ar")).toBe("4");
+  });
+});
+
+describe("formatMonth", () => {
+  it("writes a date's month alone, shortened in English and Levantine in Arabic", () => {
+    expect(formatMonth("2026-10-24", "en")).toBe("Oct");
+    expect(formatMonth("2026-10-24", "ar")).toBe("تشرين الأول");
+    expect(formatMonth("2027-01-02", "ar")).toBe("كانون الثاني");
+  });
+});
+
+describe("formatSlot", () => {
+  it("writes a viewing slot's day and time as DESIGN §9.3's {slot} does", () => {
+    expect(formatSlot({ date: "2026-10-24", minute: 1020 }, "en")).toBe("Saturday 24 Oct, 17:00");
+    expect(formatSlot({ date: "2026-10-24", minute: 1020 }, "ar")).toBe("السبت 24 تشرين الأول، 17:00");
+  });
+
+  it("writes a slot past midnight on its own date", () => {
+    expect(formatSlot({ date: "2026-10-23", minute: 60 }, "en")).toBe("Friday 23 Oct, 01:00");
   });
 });

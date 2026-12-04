@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CAR_SECTIONS, CarSections, SectionFrame } from "@/features/car-page/ui/sections";
 import type { PublicCarDTO } from "@/lib/db/public-dto";
 import type { AppLocale } from "@/lib/i18n/locales";
+import { controlsFor } from "../../support/car-contact";
 import { CATALOGS } from "../../support/catalogs";
 import { pageCopy } from "../../support/page-copy";
 import { publicCar, publicInspection } from "../../support/public-car";
@@ -19,7 +20,7 @@ import { publicCar, publicInspection } from "../../support/public-car";
 const FR_09_ORDER = ["inspection", "sound", "spin", "journey", "cost", "features", "description", "related"];
 
 function render(car: PublicCarDTO, locale: AppLocale = "en") {
-  return renderToStaticMarkup(<CarSections car={car} {...pageCopy(locale)} />);
+  return renderToStaticMarkup(<CarSections car={car} controls={controlsFor(car, locale)} {...pageCopy(locale)} />);
 }
 
 /** Each section's opening tag and its heading, in the page's order */
@@ -80,9 +81,8 @@ describe("the car page's sections", () => {
         '<p class="type-small text-muted">Declared by the dealer on 7 Oct 2026</p></div>',
     );
     // A car without one has the heading alone, and says it isn't published yet (FR-13.6)
-    expect(render(publicCar())).toContain(
-      '<section id="inspection" class="flex flex-col gap-8"><h2 class="type-subhead">Inspection report</h2>' +
-        '<p class="type-body text-muted">Inspection not published yet</p></section>',
+    expect(render(publicCar())).toMatch(
+      /<section id="inspection" class="flex flex-col gap-8"><h2 class="type-subhead">Inspection report<\/h2><div class="[^"]*\bborder-dashed\b/,
     );
   });
 

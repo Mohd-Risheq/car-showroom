@@ -5,9 +5,10 @@ import { useKeyboardOpen } from "@/components/ui/keyboard";
 import { cn } from "@/lib/class-names";
 
 // FR-02.2 and DESIGN §7.1.1: a car page's action bar, fixed to the bottom of a screen under
-// 1024 px. It is 64 px tall over the home indicator's safe area, 48 px on a screen under 480 px
-// tall (--bar-height), on opaque --surface-2, a step the eye sees over the page and the footer,
-// with the price at the start and the actions at the end. A bar without a price, as a sold car's
+// 1024 px. It is 64 px tall over the home indicator's safe area, 84 px below 600 px wide while the
+// customs note takes lines under the price, and 48 px on a screen under 480 px tall, 64 px there with
+// the note (--bar-height, contact.css), on opaque --surface-2, a step the eye sees over the page and
+// the footer, with the price at the start and the actions at the end. A bar without a price, as a sold car's
 // is, shares its width among its actions (D-049). It never hides on scroll, only while the keyboard
 // is open (DESIGN §8.4). The page's last lines and the toasts stay clear of it (globals.css's
 // --page-end), and the English offer waits while it shows (D-047). T-21 places it on the car page

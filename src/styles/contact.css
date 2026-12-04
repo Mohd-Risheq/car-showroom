@@ -1,0 +1,602 @@
+/* FR-25 and DESIGN §5.8: the car page's contact. Push to Start, its ring lit as it is pressed; the
+   phone's action bar as it gives way on a narrow screen (B5); the desktop's sticky contact; and the
+   overlay's popover and its preview of a message (contact-host.tsx, contact-overlay.tsx). */
+
+/* The sticky contact hangs from the header as it shows once the page has scrolled: compact, moved up
+   12 px from 768 px where motion is allowed, its full height where it isn't, and scrolled away on a
+   screen under 480 px tall (header-band.tsx, DESIGN §8.4) */
+:root {
+  --sc-top: var(--header-height);
+}
+
+@media (width >= 48rem) and (prefers-reduced-motion: no-preference) {
+  :root {
+    --sc-top: calc(var(--header-height) - var(--header-compact-shift));
+  }
+}
+
+@media (max-height: 30rem) {
+  :root {
+    --sc-top: 0px;
+  }
+}
+
+/* Its height: 56 px for its two rows, 64 px in Arabic, whose taller leading they need, and a row
+   more while the customs note sits under the price, 76 px, 88 px in Arabic (BR-45,
+   sticky-contact.tsx). globals.css pads the page's scrolling by it, and lets the header scroll away
+   on a screen too short for the two within a quarter of its height (DESIGN §8.4). A panel marked
+   away, its page out of sight, sets nothing (sticky-panel.tsx). */
+:root {
+  --sc-height: --spacing(14);
+}
+
+:root:lang(ar) {
+  --sc-height: --spacing(16);
+}
+
+:root:has([data-sticky-contact]:not([data-away]) .sticky-note) {
+  --sc-height: --spacing(19);
+}
+
+:root:lang(ar):has([data-sticky-contact]:not([data-away]) .sticky-note) {
+  --sc-height: --spacing(22);
+}
+
+@layer components {
+  /* Push to Start: a --scan pill, 44 px tall, whose round end holds the dial, a ring of 12 arcs round
+     the lead's glyph, concentric with the pill's curve: the start padding is half what the ring
+     leaves of the height, less the 1 px edge every button has. Unlit, the arcs are --on-scan at 20%,
+     so the ring reads darker than the fill; lit, they are --on-scan whole. No glow and no idle
+     motion. Its label is a control's, weight 500, on one line. */
+  .pts {
+    --pts-height: --spacing(11);
+    --pts-ring: --spacing(7.5);
+    --pts-glyph: var(--spacing-icon);
+    /* The arcs light one after another over the ignition, each over a seventh of it */
+    --pts-led: calc(var(--dur-ignition) / 7);
+    --pts-step: calc((var(--dur-ignition) - var(--pts-led)) / 11);
+
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: --spacing(2);
+    min-block-size: var(--pts-height);
+    padding-inline: calc((var(--pts-height) - var(--pts-ring)) / 2 - 1px) --spacing(5);
+    border: 1px solid transparent;
+    border-radius: calc(infinity * 1px);
+    background-color: var(--scan);
+    color: var(--on-scan);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: filter var(--dur-hover) ease;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        filter: brightness(1.06);
+      }
+    }
+  }
+
+  /* 52 px, where it leads in the title block */
+  .pts-lg {
+    --pts-height: --spacing(13);
+    --pts-ring: --spacing(9);
+    --pts-glyph: var(--spacing-icon-lg);
+    gap: --spacing(2.5);
+    padding-inline-end: --spacing(6);
+  }
+
+  .pts-dial {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--pts-ring);
+    block-size: var(--pts-ring);
+  }
+
+  /* The ring's own grid scales to the dial, its stroke 2 px at either size */
+  .pts-ring {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+
+    & path {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2px;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+  }
+
+  .pts-track {
+    opacity: 0.2;
+  }
+
+  .pts-lit path {
+    opacity: 0;
+  }
+
+  .pts-glyph {
+    inline-size: var(--pts-glyph);
+    block-size: var(--pts-glyph);
+  }
+
+  /* The label's halves, on one line until the bar breaks it */
+  .pts-line {
+    display: inline;
+  }
+
+  /* Ignition, keyed on data-ignite alone, which the host sets as the control is pressed: the pill
+     presses to 0.97 and back over 280 ms, and the arcs light in turn over the same 280 ms, 12 o'clock
+     first, clockwise in both languages, as the ring isn't mirrored. Nothing waits for it: the link
+     opens with the click. The ring goes out as the ignition ends, all of it within FR-25.2's
+     300 ms, and the host takes the mark off then, or as a navigation leaves the page, so a page
+     shown again doesn't light it again. The ring stays lit while the demo's preview it opens is on
+     its way, its code loading at the first press (data-waiting), and while it is open. */
+  .pts[data-ignite] {
+    animation: pts-press var(--dur-ignition) both;
+
+    & .pts-lit {
+      animation: pts-out var(--dur-instant) var(--dur-ignition) both;
+    }
+
+    & .pts-lit path {
+      animation: pts-led var(--pts-led) linear calc(var(--i) * var(--pts-step)) both;
+    }
+  }
+
+  .pts[data-waiting],
+  .pts[aria-expanded="true"] {
+    & .pts-lit {
+      animation: none;
+    }
+
+    & .pts-lit path {
+      opacity: 1;
+    }
+  }
+
+  /* Under reduced motion the press is a dip in opacity, and the ring lights whole */
+  @media (prefers-reduced-motion: reduce) {
+    .pts[data-ignite] {
+      animation-name: pts-press-dim;
+
+      & .pts-lit path {
+        animation-duration: var(--dur-press);
+        animation-delay: 0ms;
+      }
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .pts-track {
+      opacity: 0.35;
+    }
+  }
+
+  /* Forced colours keep the pill a button's, with a 2 px edge, the unlit ring in the system's grey
+     and the lit one in its highlight. The pill keeps its own colours, so its focus ring takes the
+     highlight from it, which the system would have given any other control's (DESIGN §3.5). */
+  @media (forced-colors: active) {
+    .pts {
+      --accent: Highlight;
+      forced-color-adjust: none;
+      padding-inline-start: calc((var(--pts-height) - var(--pts-ring)) / 2 - 2px);
+      border: 2px solid ButtonText;
+      background-color: ButtonFace;
+      color: ButtonText;
+    }
+
+    .pts-track {
+      opacity: 1;
+
+      & path {
+        stroke: GrayText;
+      }
+    }
+
+    .pts-lit path {
+      stroke: Highlight;
+    }
+  }
+
+  /* B5 (D-047, D-053): as the phone's action bar narrows its parts give way in turn, the actions
+     first, each step where the parts measured stop fitting, in both languages, for a price of six
+     figures. Push to Start holds 52 px, its label on one line, from 600 px wide; narrower, the label
+     takes two lines; under 420 px the button is 44 px and its label a step smaller. Under 390 px
+     Call's padding narrows and the bar's gaps and gutters tighten; under 360 px Call stands its icon
+     over its label and the gutters narrow to 8 px; and under 352 px, the actions having given all
+     they can, the price takes a smaller step (below), as a price of seven figures does sooner. The
+     figure and its unit never break, and every control stays 44 px or more. On a screen 480 px tall
+     or less the bar, 48 px tall, or 64 px with the customs note, holds Push to Start at 44 px, its
+     label a step smaller where it takes two lines. */
+  .pts-bar {
+    --pts-height: --spacing(13);
+    --pts-ring: --spacing(9);
+    --pts-glyph: var(--spacing-icon-lg);
+    padding-inline-end: --spacing(4);
+
+    @media (width < 37.5rem) {
+      & .pts-line {
+        display: block;
+      }
+
+      & .pts-label {
+        line-height: 1.15;
+      }
+
+      & .pts-label:lang(ar) {
+        line-height: 1.3;
+      }
+    }
+
+    @media (width < 26.25rem) {
+      --pts-height: --spacing(11);
+      --pts-ring: --spacing(7.5);
+      --pts-glyph: var(--spacing-icon);
+      padding-inline-end: --spacing(3);
+
+      & .pts-label {
+        font-size: calc(var(--small-size) * var(--small-scale));
+      }
+    }
+
+    @media (max-height: 30rem) {
+      --pts-height: --spacing(11);
+      --pts-ring: --spacing(7.5);
+      --pts-glyph: var(--spacing-icon);
+
+      @media (width < 37.5rem) {
+        & .pts-label {
+          font-size: calc(var(--small-size) * var(--small-scale));
+        }
+      }
+    }
+  }
+
+  /* Call beside it, an outline button with its label alone, set here, as the bar's narrowest screens
+     restyle it */
+  .bar-call {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: --spacing(0.5);
+    min-block-size: --spacing(11);
+    min-inline-size: --spacing(11);
+    padding-inline: --spacing(4);
+    border: 1px solid var(--line);
+    border-radius: calc(infinity * 1px);
+    color: var(--ink);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+    user-select: none;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background-color: var(--surface-3);
+      }
+    }
+
+    @media (width < 24.375rem) {
+      padding-inline: --spacing(2.5);
+    }
+  }
+
+  .bar-call-icon {
+    display: none;
+  }
+
+  /* The bar's gutters, which its band padding reads */
+  @media (width < 24.375rem) {
+    [data-action-bar]:has(.pts-bar) {
+      --gutter-left: max(--spacing(3), env(safe-area-inset-left));
+      --gutter-right: max(--spacing(3), env(safe-area-inset-right));
+    }
+  }
+
+  @media (width < 22.5rem) {
+    [data-action-bar]:has(.pts-bar) {
+      --gutter-left: max(--spacing(2), env(safe-area-inset-left));
+      --gutter-right: max(--spacing(2), env(safe-area-inset-right));
+    }
+  }
+
+  @media (width < 22.5rem) and (height > 30rem) {
+    .bar-call {
+      flex-direction: column;
+      padding-inline: --spacing(1);
+      border-color: transparent;
+      font-size: calc(var(--small-size) * var(--small-scale));
+      line-height: 1.1;
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background-color: transparent;
+        }
+      }
+    }
+
+    .bar-call-icon {
+      display: grid;
+      place-items: center;
+      inline-size: --spacing(10);
+      block-size: --spacing(10);
+      border: 1px solid var(--line);
+      border-radius: calc(infinity * 1px);
+    }
+  }
+
+  /* FR-25.8: from 1024 px the sticky contact hangs from the header (sticky-contact.tsx). It fades in
+     over 200 ms; hidden, it is out of the tab order and out of reach of screen readers. Its band runs
+     from half the gutter before the facts' column out to the screen's edge. */
+  .sticky-contact {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--sc-top);
+    z-index: 20;
+    overflow: clip;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--dur-pop) var(--ease-out),
+      visibility 0s linear var(--dur-pop);
+
+    &[data-shown] {
+      visibility: visible;
+      opacity: 1;
+      transition:
+        opacity var(--dur-pop) var(--ease-out),
+        visibility 0s;
+    }
+
+    @media (width < 64rem) {
+      display: none;
+    }
+  }
+
+  .sticky-contact-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: --spacing(4);
+    block-size: var(--sc-height);
+    pointer-events: auto;
+    background-color: var(--surface-1);
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      background-color: inherit;
+    }
+
+    &::before {
+      inset-inline-end: 100%;
+      inline-size: calc(var(--spacing-gutter) / 2);
+    }
+
+    &::after {
+      inset-inline-start: 100%;
+      inline-size: 100vw;
+    }
+  }
+
+  /* Below 1440 px the panel's action takes its label on two lines a step smaller, as the narrow
+     phone's bar does, so the words beside it have room: the price whole, and the customs note on a
+     line (measured, D-053). Push to Start's halves are its own (push-to-start.tsx); a sold car's
+     Find a similar car centres its own (find-similar.tsx). */
+  @media (width < 90rem) {
+    .pts-panel {
+      & .pts-line {
+        display: block;
+      }
+
+      & .pts-label {
+        font-size: calc(var(--small-size) * var(--small-scale));
+        line-height: 1.15;
+      }
+
+      & .pts-label:lang(ar) {
+        line-height: 1.3;
+      }
+    }
+
+    .sticky-contact-bar .similar-label {
+      font-size: calc(var(--small-size) * var(--small-scale));
+      line-height: 1.15;
+      text-align: center;
+
+      &:lang(ar) {
+        line-height: 1.3;
+      }
+
+      & .similar-line {
+        display: block;
+      }
+    }
+  }
+
+  /* The overlay's popover from 1024 px grows from its control over 200 ms, at once when a key opened
+     or closed it (DESIGN §4.2), and only fades under reduced motion */
+  .contact-popover {
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity var(--dur-pop) var(--ease-out),
+      transform var(--dur-pop) var(--ease-out);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: scale(var(--entry-scale));
+    }
+
+    &[data-keyed],
+    &[data-instant] {
+      transition-duration: 0ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &[data-starting-style],
+      &[data-ending-style] {
+        transform: none;
+      }
+    }
+  }
+
+  /* A demo's message as the chat shows it once sent: square, on --surface-2, with the chat's tail at
+     its top on the end side */
+  .contact-bubble {
+    position: relative;
+    max-inline-size: calc(100% - --spacing(2));
+    padding: --spacing(3) --spacing(4);
+    background-color: var(--surface-2);
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      inset-inline-end: calc(-1 * --spacing(2));
+      inline-size: --spacing(2);
+      block-size: --spacing(3);
+      background-color: inherit;
+      clip-path: polygon(0 0, 100% 0, 0 100%);
+    }
+
+    &:dir(rtl)::after {
+      clip-path: polygon(0 0, 100% 0, 100% 100%);
+    }
+
+    @media (forced-colors: active) {
+      border: 1px solid CanvasText;
+
+      &::after {
+        display: none;
+      }
+    }
+  }
+
+  .contact-address {
+    text-decoration-line: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+  }
+}
+
+/* B5: under 390 px the gap between the bar's price and its actions closes to 8 px, and under 352 px
+   the price's figures take the body step and its unit the small step. Outside the layers, as the
+   bar's gap and the type steps are utilities, which a component's rule can't override. */
+@media (width < 24.375rem) {
+  [data-action-bar]:has(.pts-bar) {
+    column-gap: --spacing(2);
+  }
+}
+
+@media (width < 22rem) {
+  .bar-price {
+    font-size: calc(var(--body-size) * var(--body-scale));
+  }
+
+  .bar-unit {
+    font-size: calc(var(--small-size) * var(--small-scale));
+  }
+}
+
+/* B5: a price of seven figures, as the highest a dealer can set is, gives way sooner: its figures
+   take the body step below 480 px, and the small step below 340 px, where the actions have nothing
+   left to give (car-action-bar.tsx) */
+@media (width < 30rem) {
+  .bar-price-long {
+    font-size: calc(var(--body-size) * var(--body-scale));
+  }
+
+  .bar-price-long .bar-unit {
+    font-size: calc(var(--small-size) * var(--small-scale));
+  }
+}
+
+@media (width < 21.25rem) {
+  .bar-price-long {
+    font-size: calc(var(--small-size) * var(--small-scale));
+  }
+}
+
+/* BR-45: below 600 px a car not cleared through customs shows its note whole on lines of its own
+   under the price, two at most, evenly, so its bar is 84 px tall: the page's end, its scrolling and
+   the toasts make room for it (--bar-height, globals.css), and with the header it holds a quarter of
+   a screen 560 px tall (DESIGN §8.4; globals.css lets the header go on a shorter one). On a screen
+   480 px tall or less, a phone held sideways, the bar is 64 px while it holds the note, beside the
+   price or under it, a fifth of a screen 320 px tall, as the header scrolls away there. */
+.bar-note {
+  text-wrap: balance;
+}
+
+@media (width < 37.5rem) and (height > 30rem) {
+  :root:has([data-action-bar]:not([data-away]) .bar-note) {
+    --bar-height: 5.25rem;
+  }
+}
+
+@media (max-height: 30rem) {
+  :root:has([data-action-bar]:not([data-away]) .bar-note) {
+    --bar-height: 4rem;
+  }
+}
+
+@keyframes pts-press {
+  0% {
+    transform: scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+
+  43% {
+    transform: scale(var(--press-scale));
+    animation-timing-function: var(--ease-out);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pts-press-dim {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  43% {
+    opacity: 0.72;
+  }
+}
+
+@keyframes pts-led {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pts-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}

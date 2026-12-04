@@ -125,6 +125,18 @@ describe("buildSettings", () => {
     ]);
   });
 
+  it("leaves out, logged, a contact number that isn't E.164, so the page offers the next contact (FR-25)", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(build({ phoneE164: "+962700000002" }).phoneE164).toBe("+962700000002");
+    expect(logged).not.toHaveBeenCalled();
+    const settings = build({ whatsappE164: "+0962700000001", phoneE164: "962700000002" });
+    expect([settings.whatsappE164, settings.phoneE164]).toStrictEqual([null, null]);
+    expect(logged.mock.calls.map(([line]) => JSON.parse(String(line)))).toStrictEqual([
+      { level: "error", code: "public_settings_number_invalid", column: "whatsapp_e164" },
+      { level: "error", code: "public_settings_number_invalid", column: "phone_e164" },
+    ]);
+  });
+
   it("refuses to build without the dealer's live settings row", () => {
     expect(() => buildSettings([], NOW)).toThrow(/settings/);
   });

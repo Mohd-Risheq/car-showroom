@@ -9,9 +9,9 @@ import { declaredPanels, islandIn } from "../support/inspection-page.ts";
 // diagram in grayscale, where each state still reads by its pattern and its icon alone
 // (TC-13-6), grayed from its screenshot as CSS's grayscale() grays a page; and a panel's popover
 // open, its reading on the dealer's bands, hanging under its panel's pin, its icon and reading,
-// with the caret at the icon on a wide drawing, and docked under a phone's. The page's header and
-// a car's action bar, fixed over the section, are hidden while a screenshot is taken, with the
-// popover's clip under them (page-chrome.css). Motion is reduced.
+// with the caret at the icon on a wide drawing, and docked under a phone's. The page's header, a
+// car's action bar and its running panel, fixed over the section, are hidden while a screenshot is
+// taken, with the popover's clip under them (page-chrome.css). Motion is reduced.
 
 const LOCALES = ["ar", "en"] as const;
 

@@ -9,6 +9,9 @@
 @import "./model-names.css";
 /* The inspection diagram's drawing, plates, buttons and popovers (DESIGN §3.7, §3.8, §5.2) */
 @import "./inspection.css";
+/* The car page's contact: Push to Start, the action bar's give-way, the sticky contact and the
+   overlay's popover (FR-25, DESIGN §5.8) */
+@import "./contact.css";
 /* Readex Pro sets all text (DESIGN §3.3). next/font declares --font-readex-pro and
    --font-martian-mono on <html> (src/styles/fonts.ts), and font-fallbacks.css builds each type
    step's font stack from them: font-sans (body and small), font-lead, font-head, font-display and
@@ -40,7 +43,7 @@
   /* A word wider than its box, as a long Arabic word in a narrow card, breaks rather than overflows
      (FR-01 edge cases). anywhere rather than break-word, so a flex or grid item shrinks below its
      longest word too, instead of growing past its box. A number stays whole only where its markup
-     adds whitespace-nowrap, as Quantity's wrapper and the format table's isolates do. A number placed
+     keeps it from wrapping, as a quantity (below) and the format table's isolates do. A number placed
      in a message's text, through isolate() or formatQuantity, has no such guard. */
   body {
     background-color: var(--bg);
@@ -137,6 +140,19 @@
   --prompt-block: calc(var(--spacing-page) + env(safe-area-inset-bottom) + var(--prompt-height, 0px));
 }
 
+/* FR-25.8: from 1024 px the English offer waits while a car page's sticky contact shows, as it waits
+   for the phone's action bar, so the header, the contact and the offer never take more than a
+   quarter of the screen together (D-053). Waiting, it holds nothing. */
+@media (width >= 64rem) {
+  :root:has([data-sticky-contact][data-shown]) {
+    --prompt-block: 0px;
+
+    & [data-locale-prompt] {
+      display: none;
+    }
+  }
+}
+
 /* The public shell's pages, the ones with its main (src/features/shell). The development pages keep
    the browser's defaults. */
 :root:has(#content) {
@@ -149,6 +165,16 @@
      own links and buttons would count as covered by it, and the browser would scroll to show them. */
   &:has([data-site-header]:focus-within) {
     scroll-padding-top: 0;
+  }
+
+  /* FR-25.8: from 1024 px a scroll on a car page stops clear of its sticky contact too, whatever
+     its height (contact.css), hidden or not, as a jump from the page's top shows it on the way
+     down. A panel marked away, its page out of sight, counts for nothing (sticky-panel.tsx,
+     D-049). */
+  @media (width >= 64rem) {
+    &:has([data-sticky-contact]:not([data-away])):not(:has([data-site-header]:focus-within)) {
+      scroll-padding-top: calc(var(--sc-top) + var(--sc-height));
+    }
   }
 
   /* FR-02.4: the shell announces a new page's title itself (route-arrival.tsx). Next.js's announcer
@@ -174,7 +200,8 @@
      once the offer is dismissed (D-047). The offer is about 95 px tall, and the header 56 px, 64 px
      from 768 px wide: under 600 px tall, or under 640 px from 768 px wide. Below 1024 px the offer
      waits while a car page's action bar shows, and the header holds then, as it does while the offer
-     steps aside for the keyboard. */
+     steps aside for the keyboard; from 1024 px it waits while the sticky contact shows, and the
+     header holds above it then. */
   @media (width < 48rem) and (height < 37.5rem), (48rem <= width < 64rem) and (height < 40rem) {
     &:has([data-locale-prompt]:not([data-dismissed], [hidden])):not(:has([data-action-bar]:not([data-away]))) {
       scroll-padding-top: 0;
@@ -186,8 +213,64 @@
   }
 
   @media (width >= 64rem) and (height < 40rem) {
-    &:has([data-locale-prompt]:not([data-dismissed], [hidden])) {
+    &:has([data-locale-prompt]:not([data-dismissed], [hidden])):not(:has([data-sticky-contact][data-shown])) {
+      & [data-site-header] {
+        position: static;
+      }
+
+      /* A car page's scrolling keeps the room of the header and the panel, by the FR-25.8 rule
+         above, as a jump shows the panel on the way down, the offer stepping aside for it and the
+         header holding again */
+      &:not(:has([data-sticky-contact]:not([data-away]))) {
+        scroll-padding-top: 0;
+      }
+    }
+  }
+
+  /* DESIGN §8.4: below 600 px wide a car page's bar is 84 px tall while it holds the customs note
+     under the price (contact.css), so on a screen under 560 px tall, as a small phone's with the
+     browser's bars, the header scrolls away with the page while the bar shows, the two together
+     within a quarter of the height */
+  @media (width < 37.5rem) and (30rem < height < 35rem) {
+    &:has([data-action-bar]:not([hidden], [data-away]) .bar-note) {
       scroll-padding-top: 0;
+
+      & [data-site-header] {
+        position: static;
+      }
+    }
+  }
+
+  /* DESIGN §8.4: from 1024 px a car page's running panel is 64 px tall in Arabic, 76 px with the
+     customs note and 88 px with both (contact.css), so on a screen too short for the header, counted
+     at its full 64 px, and the panel within a quarter of its height, the header scrolls away with
+     the page and the panel hangs from the screen's top: under 512 px tall in Arabic, under 560 px
+     with the note, and under 608 px with both. The scrolling then keeps the panel's room alone, by
+     the FR-25.8 rule above with --sc-top at 0. A panel marked away, its page out of sight, holds
+     the header nowhere (sticky-panel.tsx, D-049). */
+  @media (width >= 64rem) and (height < 32rem) {
+    &:lang(ar):has([data-sticky-contact]:not([data-away])) {
+      --sc-top: 0px;
+
+      & [data-site-header] {
+        position: static;
+      }
+    }
+  }
+
+  @media (width >= 64rem) and (height < 35rem) {
+    &:has([data-sticky-contact]:not([data-away]) .sticky-note) {
+      --sc-top: 0px;
+
+      & [data-site-header] {
+        position: static;
+      }
+    }
+  }
+
+  @media (width >= 64rem) and (height < 38rem) {
+    &:lang(ar):has([data-sticky-contact]:not([data-away]) .sticky-note) {
+      --sc-top: 0px;
 
       & [data-site-header] {
         position: static;
@@ -218,6 +301,15 @@ html[data-demo-banner="hidden"] [data-demo-banner] {
   font-style: normal !important;
   text-transform: none !important;
   font-synthesis: none !important;
+}
+
+/* DESIGN §9.4: a quantity's number and unit stay on one line (Quantity), whatever type step either
+   has. A step's text-wrap is a shorthand that turns wrapping back on, and the body's overflow-wrap
+   would then break the unit inside, as JOD did between its letters in the phone's action bar, or at
+   the space in سي سي. Outside the layers, so no utility undoes it. */
+.quantity,
+.quantity * {
+  white-space: nowrap;
 }
 
 /* DESIGN §4.5: under reduced motion Sonner stops every toast transition. A toast crossfades over

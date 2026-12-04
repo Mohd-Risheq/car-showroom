@@ -3,14 +3,16 @@ import { priceStaleness } from "@/features/cost/domain/staleness";
 import type { AccentPreset } from "@/lib/db/enums";
 import type { PublicFile, PublicSettingsDTO } from "@/lib/db/public-dto";
 import { liveSettingsRow, publicFile } from "@/lib/db/public-rows";
+import { log } from "@/lib/log/logger";
 import type { MediaVariants } from "@/lib/validation/media";
-import type {
-  BaselineConsumption,
-  Closure,
-  HeroMarks,
-  RamadanSchedule,
-  SocialLinks,
-  WeeklyHours,
+import {
+  type BaselineConsumption,
+  type Closure,
+  E164,
+  type HeroMarks,
+  type RamadanSchedule,
+  type SocialLinks,
+  type WeeklyHours,
 } from "@/lib/validation/settings";
 
 // getSettings's row to the settings the public pages read (SRS §11.4). Each field is picked by name,
@@ -66,8 +68,8 @@ export function buildSettings(rows: readonly SettingsRow[], now: Date): PublicSe
     story: { ar: row.storyAr, en: row.storyEn },
     logo: logoOf(row),
     accentPreset: row.accentPreset,
-    whatsappE164: row.whatsappE164,
-    phoneE164: row.phoneE164,
+    whatsappE164: storedNumber(row.whatsappE164, "whatsapp_e164"),
+    phoneE164: storedNumber(row.phoneE164, "phone_e164"),
     email: row.email,
     address: { ar: row.addressAr, en: row.addressEn },
     location: row.lat === null || row.lng === null ? null : { lat: row.lat, lng: row.lng },
@@ -99,4 +101,14 @@ export function buildSettings(rows: readonly SettingsRow[], now: Date): PublicSe
 
 function logoOf(row: SettingsRow): PublicFile | null {
   return row.logoId === null ? null : publicFile(row.logoId, row.logoVariants, row.logoWidth, row.logoHeight);
+}
+
+/**
+ * A contact number as stored, or none, logged, where it isn't VR-20's, which the columns' checks rule
+ * out: the page then offers the next contact (FR-25's error states)
+ */
+function storedNumber(number: string | null, column: string): string | null {
+  if (number === null || E164.test(number)) return number;
+  log("error", "public_settings_number_invalid", { column });
+  return null;
 }

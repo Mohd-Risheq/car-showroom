@@ -1,10 +1,11 @@
-import { ArrowUpRightIcon, ClipboardTextIcon, InfoIcon } from "@phosphor-icons/react/ssr";
+import { ArrowUpRightIcon, ClipboardTextIcon, InfoIcon, WhatsappLogoIcon } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button-classes";
 import { FILLED_CHIP } from "@/components/ui/chip-classes";
 import { DataTable } from "@/components/ui/data-table";
 import { Figures } from "@/components/ui/figures";
 import { Quantity } from "@/components/ui/quantity";
+import { ContactControl } from "@/features/contact/ui/contact-control";
 import { inspectionLabel } from "@/features/inspection/domain/completeness";
 import { LANDING_ORDER } from "@/features/inspection/domain/landing";
 import { panelCounts } from "@/features/inspection/domain/panel-counts";
@@ -19,6 +20,7 @@ import type { UnitNames } from "@/lib/format/units";
 import { isolateScripts } from "@/lib/i18n/bidi";
 import { type LocalizedText, textIn } from "@/lib/i18n/bilingual";
 import { type AppLocale, directionOf } from "@/lib/i18n/locales";
+import type { LabelledAction } from "../server/contact-parts";
 import { galleryPhotos, viewerWords } from "./car-gallery";
 import { CloseupLink } from "./closeup-link";
 import { InspectionDiagram } from "./inspection-diagram";
@@ -37,8 +39,10 @@ import type { Translate } from "./translate";
 // report (FR-13.4). The tables say all of it again in words (FR-13.2), the panels in the landing
 // order, front to rear, and from 1440 px the mechanical table and the advisory (FR-13.7) stand
 // beside the panels'. The date the dealer declared it stands beside the section's heading. A car
-// without an inspection says it isn't published yet (FR-13.6). The diagram's island loads near the
-// screen and adds to the diagram without taking its place (inspection-island.tsx).
+// without an inspection says it isn't published yet, in a dashed box, the page's mark of what is
+// missing, with the question that asks the dealer for it where the car's contact leads to WhatsApp
+// (FR-13.6). The diagram's island loads near the screen and adds to the diagram without taking its
+// place (inspection-island.tsx).
 
 /** The diagram's id, which its parts' ids start with */
 const DIAGRAM = "inspection-diagram";
@@ -46,10 +50,9 @@ const DIAGRAM = "inspection-diagram";
 const SPRITE = "inspection-states";
 
 /** FR-13's section: the car's inspection, or a line saying it isn't published yet (FR-13.6) */
-export function InspectionReport({ car, locale, names, t }: SectionProps) {
+export function InspectionReport({ car, controls, locale, names, t }: SectionProps) {
   const { inspection } = car;
-  // T-23's contact sheet adds the question this line asks the dealer
-  if (inspection === null) return <p className="type-body text-muted">{t("inspection.notPublished")}</p>;
+  if (inspection === null) return <NotPublished question={controls.inspection} t={t} />;
   const words = panelWords(inspection, galleryPhotos(car, locale, t), locale, t);
   const report = reportPhoto(inspection.report, t("inspection.title"));
   const intro = <Intro inspection={inspection} fuel={car.fuelType} t={t} />;
@@ -100,6 +103,28 @@ export function InspectionReport({ car, locale, names, t }: SectionProps) {
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** FR-13.6: no inspection yet, and the question that asks the dealer for it, where there is one */
+function NotPublished({ question, t }: { question: LabelledAction | null; t: Translate }) {
+  return (
+    <div className="flex max-w-measure flex-col items-start gap-5 border border-dashed border-line p-6">
+      <p className="flex items-center gap-3 type-body text-muted">
+        <ClipboardTextIcon aria-hidden="true" className="size-icon-lg shrink-0" />
+        {t("inspection.notPublished")}
+      </p>
+      {question === null ? null : (
+        // A long question wraps on a narrow phone rather than run out of the box
+        <ContactControl
+          action={question.action}
+          className={cn(buttonClasses({ variant: "secondary" }), "h-auto min-h-11 py-2 text-start whitespace-normal")}
+        >
+          <WhatsappLogoIcon aria-hidden="true" className="size-icon shrink-0" />
+          {question.label}
+        </ContactControl>
+      )}
     </div>
   );
 }

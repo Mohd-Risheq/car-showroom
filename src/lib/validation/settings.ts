@@ -51,14 +51,10 @@ function readPhone(value: unknown): unknown {
   return phone === "" ? null : phone;
 }
 
-// VR-20: + and 8 to 15 digits, the first not 0, as the column's check reads it. Zod's e164 takes 7.
-const phone = z.preprocess(
-  readPhone,
-  z
-    .string()
-    .regex(/^\+[1-9]\d{7,14}$/, { error: "validation.phone" })
-    .nullable(),
-);
+/** VR-20: + and 8 to 15 digits, the first not 0, as the column's check reads it. Zod's e164 takes 7. */
+export const E164 = /^\+[1-9]\d{7,14}$/;
+
+const phone = z.preprocess(readPhone, z.string().regex(E164, { error: "validation.phone" }).nullable());
 
 const SOCIAL_HOSTS = { instagram: "instagram.com", facebook: "facebook.com", tiktok: "tiktok.com" } as const;
 

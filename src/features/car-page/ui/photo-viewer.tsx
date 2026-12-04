@@ -248,7 +248,7 @@ export function PhotoViewer({
     if (stage === null) return;
     const to = zoomTo(zoom, scaleFrom(zoom.scale), MIDDLE, stage.fitted, stage.screen);
     // From the keyboard the photo zooms at once
-    setZoomed({ zoom: to, glide: inputOfClick(event) === "pointer" });
+    setZoomed({ zoom: to, glide: inputOfClick(event.nativeEvent) === "pointer" });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -387,8 +387,10 @@ function ViewerHeader({ index, total, title, heading, scale, onZoom, words }: Vi
   return (
     <div className="relative flex shrink-0 items-center gap-2 px-band pt-[max(--spacing(2),env(safe-area-inset-top))] pb-2">
       <PhotoCount index={index} total={total} className="text-muted" />
-      <Dialog.Title ref={heading} tabIndex={-1} className="ms-auto min-w-0 truncate type-body">
-        {title}
+      {/* The step on the title and the cut on its words: a step's text-wrap turns wrapping back on
+          where it sits, which would undo the cut beside it */}
+      <Dialog.Title ref={heading} tabIndex={-1} className="ms-auto min-w-0 type-body">
+        <span className="block truncate">{title}</span>
       </Dialog.Title>
       <Button
         variant="quiet"

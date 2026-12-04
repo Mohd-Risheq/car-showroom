@@ -60,6 +60,21 @@ export function isolateScripts(text: string): string {
   return isolated + text.slice(at);
 }
 
+// A text cut short, as a long message's free text is (BR-13), may end inside an isolate, which would
+// then run on over the text after it. Each isolate it leaves open takes its pop at the cut, so the
+// text stays its own run; a pop with no isolate open matches nothing (UAX #9, X6a).
+const OPENING_ISOLATES = new Set([LEFT_TO_RIGHT_ISOLATE, RIGHT_TO_LEFT_ISOLATE, FIRST_STRONG_ISOLATE]);
+
+/** The text with a pop for each isolate it leaves open */
+export function closeIsolates(text: string): string {
+  let open = 0;
+  for (const character of text) {
+    if (OPENING_ISOLATES.has(character)) open += 1;
+    else if (character === POP_DIRECTIONAL_ISOLATE && open > 0) open -= 1;
+  }
+  return text + POP_DIRECTIONAL_ISOLATE.repeat(open);
+}
+
 // A number that its message follows with a sign, as car.battery's "{pct}%" does, can't take an
 // isolate, which would part it from the sign: in Arabic the sign would then show on the number's
 // left. A left-to-right mark before the number makes the number and the sign one left-to-right run

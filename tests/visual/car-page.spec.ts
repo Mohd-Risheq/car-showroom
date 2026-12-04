@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { CarFixtures, seedCar } from "../support/car-fixture.ts";
 import { CATALOGS } from "../support/catalogs.ts";
-import { hydrated } from "../support/e2e-page.ts";
+import { footerHoursIn, hydrated, OPEN_HOURS } from "../support/e2e-page.ts";
 import { EIGHTEEN } from "../support/fixture-photos.ts";
 import { settled, viewer } from "../support/photo-viewer.ts";
 
@@ -12,8 +12,9 @@ import { settled, viewer } from "../support/photo-viewer.ts";
 // at the first of them; and, whole, the 404 of a car the site took down. What changes with the day
 // or the copy is masked, so neither changes a baseline: the month a car's licence runs to, which
 // the seed counts from the day it loads, the mileage check, which reads the car's age, a copy's
-// reference, and the footer's year. The fixture photos' files are hidden while a screenshot is
-// taken (fixture-photos.css). Motion is reduced.
+// reference, and the footer's year. The page's clock is a fixed hour inside the seed's, so the
+// footer's hours say the showroom is open and mark the same day. The fixture photos' files are hidden
+// while a screenshot is taken (fixture-photos.css). Motion is reduced.
 
 const LOCALES = ["ar", "en"] as const;
 
@@ -42,6 +43,7 @@ async function openCar(page: Page, locale: "ar" | "en", slug: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(OPEN_HOURS);
 });
 
 for (const locale of LOCALES) {
@@ -82,6 +84,7 @@ for (const locale of LOCALES) {
 
   test(`the 404 of a car the site took down, in ${locale}`, async ({ page }) => {
     await openCar(page, locale, await fixtures.copy("s01", "archived"));
+    await footerHoursIn(page, locale);
     await expect(page).toHaveScreenshot(`car-gone-${locale}.png`, { fullPage: true, mask: [year(page)] });
   });
 }

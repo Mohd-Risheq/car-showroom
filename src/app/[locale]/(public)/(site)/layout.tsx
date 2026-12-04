@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { LocaleOffer } from "@/components/ui/locale-offer";
+import { ContactHost } from "@/features/contact/ui/contact-host";
 import { getDealerId } from "@/features/settings/server/dealer-id";
 import { getSettings } from "@/features/settings/server/public-settings";
+import { DEMO_NUMBER } from "@/features/shell/domain/footer-contacts";
 import { DemoBanner } from "@/features/shell/ui/demo-banner";
 import { OfflineToast } from "@/features/shell/ui/offline-toast";
 import { RouteArrival } from "@/features/shell/ui/route-arrival";
@@ -19,6 +21,8 @@ import { getAppLocale } from "@/lib/i18n/server";
 // development pages don't. In reading order: the skip link, the demo banner in demo mode, the offer
 // of the English page on an Arabic one, the header, the page's main and the footer. The banner comes
 // before the offer, as FR-02's acceptance has it, where DESIGN §7.1.1 puts the offer first (D-047).
+// The shell holds the one contact host, which hears the car page's contact controls and the
+// footer's, and opens their overlay (FR-25, contact-host.tsx).
 
 /** Each page's title, "{page} · {dealer}", and Home's own (meta.titleTemplate, meta.home.title) */
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,6 +41,8 @@ export default async function SiteLayout({ children }: LayoutProps<"/[locale]">)
   const demo = isDemoMode();
   const common = await getTranslations("common");
   const errors = await getTranslations("errors");
+  const contact = await getTranslations("contact");
+  const demoText = await getTranslations("demo");
 
   return (
     <ShellStringsProvider value={{ segmentError: errors("segment"), retry: common("retry") }}>
@@ -55,6 +61,16 @@ export default async function SiteLayout({ children }: LayoutProps<"/[locale]">)
       <ScrollMemory />
       <Analytics />
       <OfflineToast message={common("offline")} />
+      <ContactHost
+        words={{
+          call: contact("call"),
+          callPreview: demoText("callPreview"),
+          demoTag: demoText("tag"),
+          close: common("close"),
+          back: common("back"),
+          number: DEMO_NUMBER,
+        }}
+      />
     </ShellStringsProvider>
   );
 }

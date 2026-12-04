@@ -7,9 +7,13 @@ export const CLIENT_ERROR_CODES = [
   "CHUNK_GSAP",
   "CHUNK_MOTION",
   // The parts a page loads on demand, which a failed load leaves closed (on-demand.ts, D-047): the
-  // car page's fullscreen viewer, and the phone's menu sheet
+  // car page's fullscreen viewer; the phone's menu sheet; the contact overlay, More ways, the viewing
+  // request and the demo's previews, with the desktop's QR, which loads on its own (FR-25); and
+  // whether the showroom is open now, which the footer loads near the screen (FR-27.1)
   "CHUNK_VIEWER",
   "CHUNK_MENU",
+  "CHUNK_CONTACT",
+  "CHUNK_HOURS",
   // A page that failed in the shell (error.tsx), and a root layout that failed (global-error.tsx)
   "SEGMENT",
   "ROOT",

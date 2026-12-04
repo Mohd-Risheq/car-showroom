@@ -4,6 +4,7 @@ import { CarFixtures, seedCar } from "../support/car-fixture.ts";
 import { CATALOGS, formatted } from "../support/catalogs.ts";
 import { DESKTOP_FROM, hydrated, privacyLink, QUIET, tabKey } from "../support/e2e-page.ts";
 import { EIGHTEEN, type FixturePhoto, inGroup, watchPhotoFiles } from "../support/fixture-photos.ts";
+import { textCut, textLines } from "../support/layout.ts";
 import { expectProblems, watchProblems } from "../support/page-problems.ts";
 import { settled, viewer } from "../support/photo-viewer.ts";
 
@@ -206,6 +207,35 @@ test("opens at the photo the visitor presses, a dialog that holds the focus, nam
   expect(await held(page)).toBeGreaterThan(0);
   await expectProblems(page, problems);
 });
+
+for (const locale of LOCALES) {
+  test(`keeps its title to one line in its top bar on a 320 px phone, cut short where there's no room for it, in ${locale} (DESIGN §7.2.4)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    // The groups' shortest name, then their two longest
+    await openCar(page, locale, [{ group: "exterior" }, { group: "imperfection" }, { group: "engine" }]);
+    await slide(page, 1).click();
+    await settled(page);
+    const title = viewer(page).getByRole("heading");
+    const bar = title.locator("..");
+    const height = (await bar.boundingBox())?.height;
+    for (const group of ["imperfection", "engine"] as const) {
+      await control(page, locale, "next").click();
+      await expect(title).toHaveText(CATALOGS[locale].enum.photo_group[group]);
+      // The lines its words take
+      expect(await textLines(title), group).toBe(1);
+      // Cut short, its words ending in an ellipsis
+      expect(await textCut(title.locator("span")), group).toStrictEqual({
+        overflowX: "hidden",
+        textOverflow: "ellipsis",
+        cut: true,
+      });
+      // As tall as the shortest name's, within the fraction of a pixel an Arabic name's glyphs move it
+      expect((await bar.boundingBox())?.height, group).toBeCloseTo(height ?? 0, 0);
+    }
+  });
+}
 
 test("reports the viewer's chunk once when it fails to load, and the next press opens it (NFR-OBS-02, D-047)", async ({
   page,

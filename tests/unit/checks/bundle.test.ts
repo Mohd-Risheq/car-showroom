@@ -88,7 +88,8 @@ describe("moduleOf and matchesTrigger", () => {
 describe("analyzerGroups", () => {
   const line = (record: object) => JSON.stringify(record);
   const client = (path: string) => `[project]/${path} [app-client] (ecmascript)`;
-  const part = (route: string, filename: string, size: number) => line({ type: "part", route, filename, size });
+  const part = (route: string, filename: string, size: number, source?: string) =>
+    line({ type: "part", route, filename, source_path: source, size });
   const group = (route: string, kind: string, trigger: string, outputs: string[]) =>
     line({ type: "group", route, id: 0, kind, trigger_module_ident: trigger, trigger_join: "joined", outputs });
 
@@ -151,6 +152,26 @@ describe("analyzerGroups", () => {
         ],
         ["/[locale]/cars", [{ module: { path: "src/lib/analytics/beacon.ts" }, rawBytes: 800 }]],
       ]),
+    );
+  });
+
+  // 16.4.6's export lists every part of the chunk the car page's contact overlay, its menu sheet and
+  // its photo viewer share twice on that route, and once on a route without the viewer (T-23)
+  it("counts a part the export lists again for a route's file once", () => {
+    const overlay = client("src/features/contact/ui/contact-overlay.tsx");
+    const route = "/[locale]/cars/[slug]";
+    const shared = "[output]/shared.js";
+    const dialog = "[project]/node_modules/@base-ui/react/dialog/backdrop/DialogBackdrop.mjs";
+    const jsonl = [
+      part(route, shared, 40000, dialog),
+      part(route, shared, 28739, "[project]/node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs"),
+      part(route, shared, 40000, dialog),
+      part(route, shared, 40000, "[project]/node_modules/@base-ui/react/dialog/popup/DialogPopup.mjs"),
+      part(route, "[output]/own.js", 21047, "[project]/src/features/contact/ui/contact-overlay.tsx"),
+      group(route, "async", overlay, ["[output]/own.js", shared]),
+    ].join("\n");
+    expect(analyzerGroups(jsonl)).toStrictEqual(
+      new Map([[route, [{ module: { path: "src/features/contact/ui/contact-overlay.tsx" }, rawBytes: 129786 }]]]),
     );
   });
 
@@ -224,6 +245,21 @@ describe("pairGroups", () => {
     expect(pairGroups("/[locale]", [analyzed(spin, 1129)], [imported("a", 1000)]).pairs).toHaveLength(0);
   });
 
+  it("takes 43 bytes more for each further chunk an import fetches, as each of the analyzer's files runs larger", () => {
+    const overlay = { path: "src/features/contact/ui/contact-overlay.tsx" };
+    const fetching = (count: number, rawBytes: number): EmittedImport => ({
+      chunks: Array.from({ length: count }, (_, index) => `static/chunks/${index}.js`),
+      moduleId: "1",
+      rawBytes,
+    });
+    // The contact overlay's real sizes: four chunks, 139 bytes more in the analyzer
+    expect(pairGroups("/[locale]", [analyzed(overlay, 145693)], [fetching(4, 145554)]).problems).toStrictEqual([]);
+    expect(pairGroups("/[locale]", [analyzed(overlay, 1257)], [fetching(4, 1000)]).pairs).toHaveLength(1);
+    expect(pairGroups("/[locale]", [analyzed(overlay, 1258)], [fetching(4, 1000)]).pairs).toHaveLength(0);
+    expect(pairGroups("/[locale]", [analyzed(overlay, 1171)], [fetching(2, 1000)]).pairs).toHaveLength(1);
+    expect(pairGroups("/[locale]", [analyzed(overlay, 1172)], [fetching(2, 1000)]).pairs).toHaveLength(0);
+  });
+
   it("stops when the counts differ", () => {
     expect(pairGroups("/[locale]", [analyzed(spin, 100)], []).problems).toStrictEqual([
       "/[locale]: the bundle analyzer has 1 lazy chunk groups and the build 0 dynamic imports",
@@ -232,7 +268,7 @@ describe("pairGroups", () => {
 
   it("stops when no import is near a group", () => {
     expect(pairGroups("/[locale]", [analyzed(spin, 13841)], [imported("x", 13600)]).problems).toStrictEqual([
-      "/[locale]: no dynamic import in the build is within 128 bytes of the lazy chunks of src/features/spin/index.ts (13841 bytes in the analyzer)",
+      "/[locale]: no dynamic import in the build is within 128 bytes, 43 more for each further chunk, of the lazy chunks of src/features/spin/index.ts (13841 bytes in the analyzer)",
     ]);
   });
 
@@ -245,7 +281,7 @@ describe("pairGroups", () => {
     expect(close.pairs).toStrictEqual([]);
     expect(close.problems).toStrictEqual([
       "/[locale]: the lazy chunks of src/features/spin/index.ts (5000 bytes in the analyzer) can't be told apart by size: static/chunks/a.js, static/chunks/b.js",
-      "/[locale]: no dynamic import in the build is within 128 bytes of the lazy chunks of cobe/dist/index.esm.js (9000 bytes in the analyzer)",
+      "/[locale]: no dynamic import in the build is within 128 bytes, 43 more for each further chunk, of the lazy chunks of cobe/dist/index.esm.js (9000 bytes in the analyzer)",
     ]);
   });
 

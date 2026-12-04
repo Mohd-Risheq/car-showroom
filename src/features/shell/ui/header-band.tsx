@@ -6,9 +6,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 // --surface-1 and, from 768 px, moves up 12 px while its row moves down 6, so it reads as 52 px tall
 // with nothing below it moving. A transform, not a height, so the page never shifts (CLS); under
 // reduced motion only the colour changes. On a screen under 480 px tall it scrolls away with the page,
-// and on one under 600 px tall, 640 px from 768 px wide, while the English offer shows (DESIGN §8.4,
-// globals.css). An 80 px marker at the top of the page says when to compact: absolutely placed, with
-// no positioned ancestor, so it measures from the top of the document whatever sits above the header.
+// as it does on one under 600 px tall, 640 px from 768 px wide, while the English offer shows, on a
+// phone under 560 px tall while a car page's bar holds the customs note, and from 1024 px on a car
+// page whose running panel, taller in Arabic or with the note, would pass a quarter of the screen
+// with it (DESIGN §8.4, globals.css).
+// An 80 px marker at the top of the page says when to compact: absolutely placed, with no
+// positioned ancestor, so it measures from the top of the document whatever sits above the header.
 
 /**
  * Whether the page has scrolled past the marker, which compacts the header. A batch can hold more

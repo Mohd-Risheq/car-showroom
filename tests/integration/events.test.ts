@@ -9,10 +9,11 @@ import { eventDaily, rateLimit } from "@/lib/db/schema";
 import { rateLimitKey } from "@/lib/rate-limit/key";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../support/throwaway-database";
 
-// API-03 on Postgres (TC-47-1, TC-47-2, TC-47-4): the handler counts in ENT-EventDaily and limits in
-// ENT-RateLimit, on a database of this file's own, as its counts and the limit's purge would meet
-// other files' rows. The dealer's id and the cached list of its cars are stood in for, as Next.js's
-// cache runs only in a build; their reads have their own tests.
+// API-03 on Postgres (TC-47-1, TC-47-2, TC-47-4, and TC-25-6 for the car page's contacts): the
+// handler counts in ENT-EventDaily and limits in ENT-RateLimit, on a database of this file's own,
+// as its counts and the limit's purge would meet other files' rows. The dealer's id and the cached
+// list of its cars are stood in for, as Next.js's cache runs only in a build; their reads have
+// their own tests.
 
 const live = vi.hoisted(() => ({ db: undefined as unknown }));
 
@@ -90,17 +91,9 @@ async function send({ POST, settled }: ReturnType<typeof instance>, times: numbe
   }
 }
 
+// Every column, so a row shows all it holds, and one added to hold more fails the counts (TC-25-6)
 const counts = () =>
-  db
-    .select({
-      day: eventDaily.day,
-      event: eventDaily.event,
-      carId: eventDaily.carId,
-      locale: eventDaily.locale,
-      count: eventDaily.count,
-    })
-    .from(eventDaily)
-    .orderBy(eventDaily.day, eventDaily.event, eventDaily.carId, eventDaily.locale);
+  db.select().from(eventDaily).orderBy(eventDaily.day, eventDaily.event, eventDaily.carId, eventDaily.locale);
 
 const counted = async () => (await counts()).reduce((sum, row) => sum + row.count, 0);
 
@@ -140,6 +133,29 @@ describe("POST /api/events on Postgres", () => {
       { day: "2026-10-18", event: "car_view", carId: OTHER_CAR, locale: "ar", count: 1 },
       { day: "2026-10-18", event: "contact_whatsapp", carId: CAR, locale: "ar", count: 1 },
       { day: "2026-10-18", event: "client_error", carId: NO_CAR, locale: "en", count: 1 },
+    ]);
+  });
+
+  it("counts each of a car's contacts under its car, and nothing a contact doesn't hold (TC-25-6)", async () => {
+    const { POST, settled } = instance();
+    for (const body of [
+      { e: "contact_whatsapp", c: CAR, l: "ar" },
+      { e: "contact_whatsapp", c: CAR, l: "ar" },
+      { e: "contact_call", c: CAR, l: "en" },
+      { e: "contact_viewing", c: OTHER_CAR, l: "ar" },
+      // A contact holds its event, its car and the page's language alone: one with a number or a
+      // message, or for no car, is turned away whole
+      { e: "contact_whatsapp", c: CAR, l: "ar", phone: "+962700000001" },
+      { e: "contact_viewing", c: CAR, l: "en", m: "Tuesday 18:00" },
+      { e: "contact_call", l: "ar" },
+    ]) {
+      await POST(beacon(body));
+    }
+    await settled();
+    expect(await counts()).toStrictEqual([
+      { day: "2026-10-18", event: "contact_whatsapp", carId: CAR, locale: "ar", count: 2 },
+      { day: "2026-10-18", event: "contact_call", carId: CAR, locale: "en", count: 1 },
+      { day: "2026-10-18", event: "contact_viewing", carId: OTHER_CAR, locale: "ar", count: 1 },
     ]);
   });
 

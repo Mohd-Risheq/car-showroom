@@ -5,6 +5,7 @@ import { FEATURE_GROUPS, type FeatureKey } from "@/lib/db/feature-keys";
 import type { PublicCarDTO } from "@/lib/db/public-dto";
 import type { AppLocale } from "@/lib/i18n/locales";
 import ar from "../../../messages/ar.json";
+import { controlsFor } from "../../support/car-contact";
 import { pageCopy } from "../../support/page-copy";
 import { publicCar } from "../../support/public-car";
 
@@ -21,7 +22,7 @@ const owning = (interior: number, exterior: number, technology: number): Feature
 ];
 
 function render(car: PublicCarDTO, locale: AppLocale = "en") {
-  return renderToStaticMarkup(<CarFeatures car={car} {...pageCopy(locale)} />);
+  return renderToStaticMarkup(<CarFeatures car={car} controls={controlsFor(car, locale)} {...pageCopy(locale)} />);
 }
 
 /** Each group's heading and its features, as text */
