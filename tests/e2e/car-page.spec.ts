@@ -12,9 +12,13 @@ import { CarFixtures, seedCar } from "../support/car-fixture.ts";
 import { CATALOGS } from "../support/catalogs.ts";
 import {
   canonical,
+  carPageHydrated,
+  copyIntoCarPage,
   copyOnShare,
   DESKTOP_FROM,
+  footerHoursIn,
   hydrated,
+  OPEN_HOURS,
   privacyLink,
   QUIET,
   tabKey,
@@ -55,6 +59,8 @@ declare global {
   interface Window {
     /** What the page gave the share sheet, in order */
     shared: ShareData[];
+    /** Where the car's page is in the first frame that draws it again, on a step back to it */
+    carBack: Promise<number>;
   }
 }
 
@@ -1289,6 +1295,89 @@ test.describe("the action bar (FR-02.2)", () => {
 
     await page.goBack();
     await expect(bar(page)).toBeVisible();
+    await expect.poll(() => scrollPaddingBottom(page)).toBe(`${height}px`);
+  });
+
+  test("holds nothing on the page a link leads on to where the car's page holds a bar no code of its own marks, as a page left before its code came does, and holds the bottom again on the way back (D-054)", async ({
+    page,
+  }) => {
+    const car = page.locator("[data-car]");
+    await page.goto(`/en/cars/${(await seedCar("s01")).slug}`);
+    await carPageHydrated(page);
+    const height = (await bar(page).boundingBox())?.height ?? 0;
+    // A copy of the bar's markup stands in for the server's bar of a page a link leaves before its
+    // code came, as the shell's code can run first on a slow phone
+    await copyIntoCarPage(bar(page));
+    await expect(bar(page)).toHaveCount(2);
+    expect(await scrollPaddingBottom(page)).toBe(`${height}px`);
+
+    await privacyLink(page, "en").click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    // A client navigation left the car's page in the document, out of sight
+    await expect(car).toHaveCount(1);
+    await expect(car).toBeHidden();
+    await expect.poll(() => scrollPaddingBottom(page)).toBe("0px");
+
+    await page.goBack();
+    await expect(page.locator("[data-action-bar]:not([data-away])")).toHaveCount(2);
+    await expect.poll(() => scrollPaddingBottom(page)).toBe(`${height}px`);
+  });
+
+  test("brings the car's page back at the end a link left it at from the first frame that draws it, the bar's room counted before its place is put back (FR-02.5, D-054)", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(OPEN_HOURS);
+    await page.goto(`/en/cars/${(await seedCar("s01")).slug}`);
+    await carPageHydrated(page);
+    // The footer's open-now line in, so the page's height holds
+    await footerHoursIn(page, "en");
+    // At the page's end, as the footer's link leaves it
+    const end = await page.evaluate(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+      return window.scrollY;
+    });
+    await privacyLink(page, "en").click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    // Where the car's page is in the first frame that draws it again, before the scroll memory can
+    // move it on a frame later (place-keeper.ts)
+    await page.evaluate(() => {
+      const car = document.querySelector("[data-car]");
+      window.carBack = new Promise((resolve) => {
+        const frame = () => {
+          if (car !== null && car.getClientRects().length > 0) resolve(window.scrollY);
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      });
+    });
+    await page.goBack();
+    expect(await page.evaluate(() => window.carBack)).toBeCloseTo(end, 0);
+  });
+
+  test("holds nothing on the page a link leads on to where React draws the car's page anew out of sight, with a bar no code of its own marks, and holds the bottom again on the way back (D-054)", async ({
+    page,
+  }) => {
+    const car = page.locator("[data-car]");
+    const unmarked = page.locator("[data-action-bar]:not([data-away])");
+    await page.goto(`/en/cars/${(await seedCar("s01")).slug}`);
+    await carPageHydrated(page);
+    const height = (await bar(page).boundingBox())?.height ?? 0;
+
+    await privacyLink(page, "en").click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    // A client navigation left the car's page in the document, out of sight
+    await expect(car).toHaveCount(1);
+    await expect(car).toBeHidden();
+    await expect.poll(() => scrollPaddingBottom(page)).toBe("0px");
+    // React draws a page a link left before its content hydrated anew out of sight, in place of the
+    // server's markup: a bar comes into the hidden page, which no code of its own marks
+    await copyIntoCarPage(bar(page));
+    await expect(bar(page)).toHaveCount(2);
+    await expect(unmarked).toHaveCount(0);
+    expect(await scrollPaddingBottom(page)).toBe("0px");
+
+    await page.goBack();
+    await expect(unmarked).toHaveCount(2);
     await expect.poll(() => scrollPaddingBottom(page)).toBe(`${height}px`);
   });
 

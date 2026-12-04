@@ -7,7 +7,16 @@ import { seriousA11yIssues } from "../support/axe.ts";
 import { CarFixtures, seedCar } from "../support/car-fixture.ts";
 import { CATALOGS } from "../support/catalogs.ts";
 import { overlay, pushToStart } from "../support/contact.ts";
-import { canonical, DESKTOP_FROM, hydrated, OPEN_HOURS, privacyLink, QUIET } from "../support/e2e-page.ts";
+import {
+  canonical,
+  carPageHydrated,
+  copyIntoCarPage,
+  DESKTOP_FROM,
+  hydrated,
+  OPEN_HOURS,
+  privacyLink,
+  QUIET,
+} from "../support/e2e-page.ts";
 import { atEachSize, sideways, STICKY_BUDGET, stickyCover, textCut, textLines } from "../support/layout.ts";
 import { expectProblems, PREFETCH_CUT_SHORT, watchProblems } from "../support/page-problems.ts";
 import { escaped, messagePattern, startingWith } from "../support/patterns.ts";
@@ -784,6 +793,18 @@ test("a viewing day's or time's chip is an outline chip, filled with --ink once 
 test.describe("from 1024 px, a car's page a link has left, kept out of sight (D-049)", () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) < DESKTOP_FROM, "below 1024 px the running panel isn't drawn");
 
+  /**
+   * The panel's height the root holds, which a car's page shown next would take, and the room its
+   * scrolling keeps for a panel, as the page has them alone, with the focus out of the header, which
+   * takes the room away
+   */
+  const panelRoom = (page: Page) =>
+    page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      const root = getComputedStyle(document.documentElement);
+      return { height: root.getPropertyValue("--sc-height"), padding: root.scrollPaddingTop };
+    });
+
   // A car whose panel holds the customs note in English, and in Arabic one without the note and one
   // with it, each on a screen too short for the header and the panel within a quarter of its height
   for (const [locale, key, height] of [
@@ -803,16 +824,7 @@ test.describe("from 1024 px, a car's page a link has left, kept out of sight (D-
       await privacyLink(page, locale).click();
       await expect(page).toHaveURL(new RegExp(`/${locale}/privacy$`));
       await expect(header).toHaveCSS("position", "sticky");
-      // The panel's height the root holds, which a car's page shown next would take, and the room
-      // its scrolling keeps for a panel, as the page has them alone, with the focus out of the
-      // header, which takes the room away
-      const panelRoom = () =>
-        page.evaluate(() => {
-          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-          const root = getComputedStyle(document.documentElement);
-          return { height: root.getPropertyValue("--sc-height"), padding: root.scrollPaddingTop };
-        });
-      const kept = await panelRoom();
+      const kept = await panelRoom(page);
       // Back, Next.js shows the car's page as it kept it, its panel no longer away
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`/${locale}/cars/`));
@@ -821,10 +833,72 @@ test.describe("from 1024 px, a car's page a link has left, kept out of sight (D-
       // The privacy page loaded on its own
       await page.goto(`/${locale}/privacy`);
       await hydrated(page, locale);
-      expect(kept).toStrictEqual(await panelRoom());
+      expect(kept).toStrictEqual(await panelRoom(page));
       await expectProblems(page, problems, [], { ignoring: [PREFETCH_CUT_SHORT] });
     });
   }
+
+  test("keeps the next page's header sticky and its root clear of a panel no code of its own marks, as a car's page left before its code came holds, the header scrolling away again on the way back (D-054)", async ({
+    page,
+  }) => {
+    const problems = await watchProblems(page);
+    const header = page.locator("[data-site-header]");
+    const car = page.locator("[data-car]");
+    const unmarked = page.locator("[data-sticky-contact]:not([data-away])");
+    await page.setViewportSize({ width: 1280, height: 540 });
+    await page.goto(`/en/cars/${(await seedCar("s28")).slug}`);
+    await carPageHydrated(page);
+    // A copy of the panel's markup stands in for the server's panel of a page a link leaves before
+    // its code came, as the shell's code can run first on a slow phone
+    await copyIntoCarPage(page.locator("[data-sticky-contact]"));
+    await expect(unmarked).toHaveCount(2);
+    await expect(header).toHaveCSS("position", "static");
+    await privacyLink(page, "en").click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    // A client navigation left the car's page in the document, out of sight
+    await expect(car).toHaveCount(1);
+    await expect(car).toBeHidden();
+    await expect(header).toHaveCSS("position", "sticky");
+    const kept = await panelRoom(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/en\/cars\//);
+    await expect(unmarked).toHaveCount(2);
+    await expect(header).toHaveCSS("position", "static");
+    // The privacy page loaded on its own
+    await page.goto("/en/privacy");
+    await hydrated(page, "en");
+    expect(kept).toStrictEqual(await panelRoom(page));
+    await expectProblems(page, problems, [], { ignoring: [PREFETCH_CUT_SHORT] });
+  });
+
+  test("keeps the next page's header sticky where React draws the car's page anew out of sight, with a panel no code of its own marks, and lets it scroll away again on the way back (D-054)", async ({
+    page,
+  }) => {
+    const problems = await watchProblems(page);
+    const header = page.locator("[data-site-header]");
+    const car = page.locator("[data-car]");
+    const unmarked = page.locator("[data-sticky-contact]:not([data-away])");
+    await page.setViewportSize({ width: 1280, height: 540 });
+    await page.goto(`/en/cars/${(await seedCar("s28")).slug}`);
+    await carPageHydrated(page);
+    await privacyLink(page, "en").click();
+    await expect(page).toHaveURL(/\/en\/privacy$/);
+    // A client navigation left the car's page in the document, out of sight
+    await expect(car).toHaveCount(1);
+    await expect(car).toBeHidden();
+    await expect(header).toHaveCSS("position", "sticky");
+    // React draws a page a link left before its content hydrated anew out of sight, in place of the
+    // server's markup: a panel comes into the hidden page, which no code of its own marks
+    await copyIntoCarPage(page.locator("[data-sticky-contact]"));
+    await expect(page.locator("[data-sticky-contact]")).toHaveCount(2);
+    await expect(header).toHaveCSS("position", "sticky");
+    await expect(unmarked).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/en\/cars\//);
+    await expect(unmarked).toHaveCount(2);
+    await expect(header).toHaveCSS("position", "static");
+    await expectProblems(page, problems, [], { ignoring: [PREFETCH_CUT_SHORT] });
+  });
 });
 
 test.describe("from 1024 px, the running panel (FR-25.8)", () => {

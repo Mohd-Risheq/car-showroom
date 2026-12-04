@@ -25,7 +25,7 @@
    more while the customs note sits under the price, 76 px, 88 px in Arabic (BR-45,
    sticky-contact.tsx). globals.css pads the page's scrolling by it, and lets the header scroll away
    on a screen too short for the two within a quarter of its height (DESIGN §8.4). A panel marked
-   away, its page out of sight, sets nothing (sticky-panel.tsx). */
+   away, its page out of sight, sets nothing (kept-pages.tsx). */
 :root {
   --sc-height: --spacing(14);
 }

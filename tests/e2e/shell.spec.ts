@@ -3,7 +3,7 @@ import { GARAGE_STORAGE_KEY } from "../../src/features/garage/domain/stored-coun
 import { directionOf, otherLocale } from "../../src/lib/i18n/locales.ts";
 import { seriousA11yIssues } from "../support/axe.ts";
 import { CATALOGS, formatted } from "../support/catalogs.ts";
-import { hydrated, offerShown, QUIET, tabKey } from "../support/e2e-page.ts";
+import { footerHoursIn, hydrated, offerShown, OPEN_HOURS, QUIET, tabKey } from "../support/e2e-page.ts";
 import {
   atEachSize,
   atEachWidth,
@@ -438,10 +438,13 @@ for (const locale of LOCALES) {
       context,
     }) => {
       const problems = await watchProblems(page);
+      await page.clock.setFixedTime(OPEN_HOURS);
       await page.goto(`/${locale}`);
-      // The toaster loads once the page has hydrated, while it can still load (D-047)
+      // The toaster loads once the page has hydrated, and the footer's open-now line once the footer
+      // nears the screen: each comes in while it can still load (D-047, D-054)
       const toasts = page.getByRole("region", { name: t.common.notifications });
       await expect(toasts).toBeAttached();
+      await footerHoursIn(page, locale);
       await context.setOffline(true);
       await expect(toasts.getByText(t.common.offline)).toBeVisible();
       await context.setOffline(false);

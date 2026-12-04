@@ -6,6 +6,7 @@ import { getDealerId } from "@/features/settings/server/dealer-id";
 import { getSettings } from "@/features/settings/server/public-settings";
 import { DEMO_NUMBER } from "@/features/shell/domain/footer-contacts";
 import { DemoBanner } from "@/features/shell/ui/demo-banner";
+import { KeptPages } from "@/features/shell/ui/kept-pages";
 import { OfflineToast } from "@/features/shell/ui/offline-toast";
 import { RouteArrival } from "@/features/shell/ui/route-arrival";
 import { ScrollMemory } from "@/features/shell/ui/scroll-memory";
@@ -57,6 +58,9 @@ export default async function SiteLayout({ children }: LayoutProps<"/[locale]">)
         </main>
         <SiteFooter locale={locale} settings={settings} demo={demo} />
       </div>
+      {/* Before the scroll memory, so a page coming back has its holders' marks cleared, and the
+          room they keep with them, before its place is put back (FR-02.5) */}
+      <KeptPages />
       <RouteArrival />
       <ScrollMemory />
       <Analytics />

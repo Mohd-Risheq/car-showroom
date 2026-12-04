@@ -44,6 +44,10 @@ Notable changes to Muftah, in the [Keep a Changelog](https://keepachangelog.com/
 - Supply-chain checks: `pnpm audit`, OSV-Scanner, gitleaks and a minimum-version floor, with each accepted advisory listed by ID with a review date.
 - GitHub Actions workflows for the checks, CodeQL and a nightly supply-chain scan, and a Renovate configuration for weekly grouped updates that opens security fixes at once. A failed or flaky test, each page's Lighthouse runs and why a Lighthouse run stopped show on a run as annotations.
 
+### Fixed
+
+- A car page a visitor leaves by a link before its own code has run no longer holds on to the next page: on a short screen the next page's header stays in place, and no page keeps room for a car page's contact panel or action bar that isn't on screen, nor holds the English offer back for that bar.
+
 ### Security
 
 - Next.js 16.4.6, past two advisories that could share a cached `"use cache"` entry across root parameter values (GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8), and SEC-11's floor at 16.4.5.

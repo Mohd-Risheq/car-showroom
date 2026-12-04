@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 // The desktop sticky contact's frame (sticky-contact.tsx), which says when it shows: once the title
 // block's actions have gone up under it, and not while they are still below the screen. An observer
@@ -8,9 +8,9 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 // height and motion, so it is made again as the screen resizes or reduced motion changes. Below
 // 1024 px the panel isn't drawn, whatever it says (contact.css). A page a client navigation left
 // stays in the document out of sight, its effects stopped (React's Activity): its panel stops
-// showing with them and marks itself away, so neither its room in the page's scrolling nor its
-// hold on a short screen's header outlasts its page (globals.css, contact.css, D-049). The
-// server's panel carries no mark, so it counts without JavaScript too.
+// showing with them, and the shell marks it away (kept-pages.tsx), so neither its room in the
+// page's scrolling nor its hold on a short screen's header outlasts its page (globals.css,
+// contact.css, D-049, D-054). The server's panel has no mark, so it counts without JavaScript too.
 
 /** Whether the newest of a batch saw the actions above the screen's cut top, the batch oldest first */
 export function actionsPassed(
@@ -23,12 +23,6 @@ export function actionsPassed(
 
 export function StickyPanel({ children }: { children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const element = panel.current;
-    element?.removeAttribute("data-away");
-    return () => element?.setAttribute("data-away", "");
-  }, []);
 
   useEffect(() => {
     const element = panel.current;

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactElement, type ReactNode, useLayoutEffect, useRef } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useKeyboardOpen } from "@/components/ui/keyboard";
 import { cn } from "@/lib/class-names";
 
@@ -15,9 +15,9 @@ import { cn } from "@/lib/class-names";
 // and T-23 fills it.
 //
 // A client navigation keeps the page it leaves in the document, out of sight, for the way back
-// (React's Activity), and stops that page's effects while it is. The bar marks itself away then,
-// and globals.css makes no room for a bar so marked, nor holds the offer back for it (D-049). The
-// server's bar carries no mark, so it counts without JavaScript too.
+// (React's Activity). The shell marks the bar away while its page is out of sight (kept-pages.tsx),
+// and globals.css makes no room for a bar so marked, nor holds the offer back for it (D-049,
+// D-054). The server's bar carries no mark, so it counts without JavaScript too.
 
 type ActionBarProps = {
   /**
@@ -32,17 +32,9 @@ type ActionBarProps = {
 
 export function ActionBar({ price, actions }: ActionBarProps) {
   const keyboardOpen = useKeyboardOpen();
-  const bar = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const element = bar.current;
-    element?.removeAttribute("data-away");
-    return () => element?.setAttribute("data-away", "");
-  }, []);
 
   return (
     <div
-      ref={bar}
       data-action-bar
       hidden={keyboardOpen}
       className="fixed inset-x-0 bottom-0 z-30 box-content flex h-(--bar-height) items-center justify-between gap-3 bg-surface-2 px-band pb-[env(safe-area-inset-bottom)] surface-edge lg:hidden"

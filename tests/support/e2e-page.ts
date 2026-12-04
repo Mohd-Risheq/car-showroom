@@ -31,6 +31,32 @@ export const hydrated = (page: Page, locale: AppLocale) =>
   expect(page.getByRole("region", { name: CATALOGS[locale].common.notifications })).toBeAttached();
 
 /**
+ * Waits for a car's page's own content to hydrate, which can come well after the toaster's
+ * (hydrated): the running panel says it shows once the title block's actions have gone up, below
+ * 1024 px too, where it isn't drawn (sticky-panel.tsx). Leaves the page at its top, the panel saying
+ * it doesn't show.
+ */
+export async function carPageHydrated(page: Page) {
+  const panel = page.locator("[data-sticky-contact]");
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await expect(panel).toHaveAttribute("data-shown");
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(panel).not.toHaveAttribute("data-shown");
+}
+
+/**
+ * Appends to its car page a copy of a holder's markup without the shell's mark (D-054): no code of
+ * its own marks the copy, as none marks the server's markup of a page a link left before its code
+ * came, nor what React draws anew in a page it keeps out of sight
+ */
+export const copyIntoCarPage = (holder: Locator) =>
+  holder.evaluate((element) => {
+    const copy = element.cloneNode(true) as Element;
+    copy.removeAttribute("data-away");
+    element.closest("[data-car]")?.append(copy);
+  });
+
+/**
  * Waits for the English offer on an Arabic page, and for the room the page keeps for it at its end
  * and in its scroll padding, which comes once the card is measured, the frame after it comes in
  * (locale-prompt.tsx). Sooner, a scroll near the page's end stops short, and the focus can scroll
